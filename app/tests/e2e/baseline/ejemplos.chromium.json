@@ -1,0 +1,97 @@
+{
+  "inicial": {
+    "paneles": [
+      {
+        "letra": "A",
+        "archivo": "norma-2019.docx",
+        "meta": "Ejemplo · referencia · 28 palabras no están en B",
+        "indice": 12,
+        "notas": "0"
+      },
+      {
+        "letra": "B",
+        "archivo": "norma-2026.docx",
+        "meta": "Ejemplo · frente a A: 10 emparejados · 133 palabras distintas · solo aquí: Artículo 4 bis · falta: Artículo 9",
+        "indice": 12,
+        "notas": "0"
+      }
+    ],
+    "irA": [
+      "Ir a…",
+      "Norma de formación del personal de conducción",
+      "Artículo 1. Objeto",
+      "Artículo 2. Definiciones",
+      "Artículo 3. Requisitos de acceso",
+      "Artículo 4. Formación inicial",
+      "Artículo 5. Conocimiento de línea",
+      "Artículo 6. Formación continua",
+      "Artículo 7. Evaluación",
+      "Artículo 8. Registro",
+      "Artículo 9. Disposición transitoria",
+      "Artículo 10. Entrada en vigor"
+    ],
+    "resaltados": {
+      "nuevo": 12,
+      "eliminado": 6
+    }
+  },
+  "scrollTrasIrA": [
+    1216,
+    1720
+  ],
+  "scroll_anchor": [
+    500,
+    567
+  ],
+  "scroll_prop": [
+    500,
+    606
+  ],
+  "scroll_fixed": [
+    500,
+    606
+  ],
+  "scrollDesvinculado": [
+    900,
+    606
+  ],
+  "soloArticulos": {
+    "paneles": [
+      {
+        "letra": "A",
+        "archivo": "norma-2019.docx",
+        "meta": "Ejemplo · referencia · 28 palabras no están en B",
+        "indice": 12,
+        "notas": "0"
+      },
+      {
+        "letra": "B",
+        "archivo": "norma-2026.docx",
+        "meta": "Ejemplo · frente a A: 9 emparejados · 133 palabras distintas · solo aquí: Artículo 4 bis · falta: Artículo 9",
+        "indice": 12,
+        "notas": "0"
+      }
+    ],
+    "irA": [
+      "Ir a…",
+      "Artículo 1. Objeto",
+      "Artículo 2. Definiciones",
+      "Artículo 3. Requisitos de acceso",
+      "Artículo 4. Formación inicial",
+      "Artículo 5. Conocimiento de línea",
+      "Artículo 6. Formación continua",
+      "Artículo 7. Evaluación",
+      "Artículo 8. Registro",
+      "Artículo 9. Disposición transitoria",
+      "Artículo 10. Entrada en vigor"
+    ],
+    "resaltados": {
+      "nuevo": 12,
+      "eliminado": 6
+    }
+  },
+  "sinResaltado": {
+    "nuevo": 0,
+    "eliminado": 0
+  }
+}

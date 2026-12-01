@@ -1,0 +1,37 @@
+{
+  "name": "parallel-docs",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Lector de concordancias: coteja hasta cuatro normas en paralelo, artículo por artículo.",
+  "author": "Roi Branco",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "lint": "eslint src tests scripts *.config.js",
+    "format": "prettier --write ."
+  },
+  "dependencies": {
+    "@fontsource/red-hat-display": "5.3.0",
+    "@fontsource/red-hat-text": "5.3.0",
+    "docx": "8.5.0",
+    "mammoth": "1.6.0",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "3.11.174",
+    "write-excel-file": "4.1.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
+    "vite": "^8.4.0",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}

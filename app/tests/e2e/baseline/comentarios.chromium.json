@@ -1,0 +1,39 @@
+{
+  "marcado": "La presente norma es",
+  "trasRecargar": {
+    "paneles": [
+      {
+        "letra": "A",
+        "archivo": "norma-2019.docx",
+        "meta": "",
+        "indice": 12,
+        "notas": "0"
+      },
+      {
+        "letra": "B",
+        "archivo": "norma-2026.docx",
+        "meta": "",
+        "indice": 12,
+        "notas": "1"
+      }
+    ],
+    "irA": [
+      "Ir a…",
+      "Norma de formación del personal de conducción",
+      "Artículo 1. Objeto",
+      "Artículo 2. Definiciones",
+      "Artículo 3. Requisitos de acceso",
+      "Artículo 4. Formación inicial",
+      "Artículo 5. Conocimiento de línea",
+      "Artículo 6. Formación continua",
+      "Artículo 7. Evaluación",
+      "Artículo 8. Registro",
+      "Artículo 9. Disposición transitoria",
+      "Artículo 10. Entrada en vigor"
+    ],
+    "resaltados": {
+      "nuevo": null,
+      "eliminado": null
+    }
+  }
+}

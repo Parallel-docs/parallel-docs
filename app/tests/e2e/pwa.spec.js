@@ -1,0 +1,53 @@
+// La PWA se prueba sobre la versión compilada (npm run build + preview), no sobre el servidor de desarrollo.
+import { test, expect } from '@playwright/test';
+import { pdfDePrueba } from './fixtures.js';
+
+const URL_PWA = 'http://localhost:4173/';
+
+test('manifiesto: nombre, iconos y tipos de archivo', async ({ page, request }) => {
+  await page.goto(URL_PWA);
+  const href = await page.locator('link[rel=manifest]').getAttribute('href');
+  const manifiesto = await (await request.get(new URL(href, URL_PWA).href)).json();
+  expect(manifiesto.name).toBe('Parallel Docs');
+  expect(manifiesto.display).toBe('standalone');
+  expect(Object.keys(manifiesto.file_handlers[0].accept)).toContain('application/pdf');
+  for (const icono of manifiesto.icons)
+    expect((await request.get(new URL(icono.src, URL_PWA).href)).status()).toBe(200);
+  expect((await request.get(URL_PWA + 'apple-touch-icon.png')).status()).toBe(200);
+});
+
+test('funciona sin conexión: recarga, abre un PDF y exporta', async ({ page, context, browserName }) => {
+  test.skip(
+    browserName !== 'chromium',
+    'la simulación sin red con service worker solo es fiable en Chromium',
+  );
+  await page.goto(URL_PWA);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => !!navigator.serviceWorker.controller || navigator.serviceWorker.ready.then((r) => !!r.active),
+      ),
+    )
+    .toBe(true);
+  await page.waitForTimeout(1500); // margen para que termine de guardar la copia local
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('.pane')).toHaveCount(2);
+  await expect(page.locator('.pane .meta').nth(1)).toContainText('emparejados');
+
+  const [selector] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.locator('.pane').nth(1).locator('[data-act=open]').click(),
+  ]);
+  await selector.setFiles({ name: 'prueba.pdf', mimeType: 'application/pdf', buffer: await pdfDePrueba() });
+  await expect(page.locator('.pane .meta').nth(1)).toContainText('PDF · 2 pág. · frente a A');
+
+  await page.click('#table');
+  for (const tipo of ['xlsx', 'docx']) {
+    const espera = page.waitForEvent('download');
+    await page.locator(`.sheet [data-export=${tipo}]`).click();
+    expect((await espera).suggestedFilename()).toContain('.' + tipo);
+  }
+});

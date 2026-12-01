@@ -1,0 +1,68 @@
+{
+  "conPdf": {
+    "paneles": [
+      {
+        "letra": "A",
+        "archivo": "norma-2019.docx",
+        "meta": "Ejemplo · referencia · 312 palabras no están en B",
+        "indice": 12,
+        "notas": "0"
+      },
+      {
+        "letra": "B",
+        "archivo": "prueba.pdf",
+        "meta": "PDF · 2 pág. · frente a A: 4 emparejados · 6 palabras distintas · falta: Artículo 4, Artículo 6, Artículo 7, Artículo 8…",
+        "indice": 5,
+        "notas": "0"
+      }
+    ],
+    "irA": [
+      "Ir a…",
+      "Norma de formación del personal de conducción",
+      "Artículo 1. Objeto",
+      "Artículo 2. Definiciones",
+      "Artículo 3. Requisitos de acceso",
+      "Artículo 4. Formación inicial",
+      "Artículo 5. Conocimiento de línea",
+      "Artículo 6. Formación continua",
+      "Artículo 7. Evaluación",
+      "Artículo 8. Registro",
+      "Artículo 9. Disposición transitoria",
+      "Artículo 10. Entrada en vigor"
+    ],
+    "resaltados": {
+      "nuevo": 6,
+      "eliminado": 31
+    }
+  },
+  "conWord": {
+    "paneles": [
+      {
+        "letra": "A",
+        "archivo": "prueba.docx",
+        "meta": "Word · referencia · 3 palabras no están en B",
+        "indice": 6,
+        "notas": "0"
+      },
+      {
+        "letra": "B",
+        "archivo": "prueba.pdf",
+        "meta": "PDF · 2 pág. · frente a A: 4 emparejados · 0 palabras distintas",
+        "indice": 5,
+        "notas": "0"
+      }
+    ],
+    "irA": [
+      "Ir a…",
+      "Norma de prueba",
+      "Artículo 1. Objeto",
+      "Artículo 2. Definiciones",
+      "Artículo 3. Requisitos de acceso",
+      "Artículo 5. Conocimiento de línea"
+    ],
+    "resaltados": {
+      "nuevo": 0,
+      "eliminado": 1
+    }
+  }
+}

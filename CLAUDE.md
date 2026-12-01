@@ -1,0 +1,106 @@
+# Parallel Docs
+
+Documento de traspaso. El prototipo se construyó en un chat de Claude como una sola página web, que se conserva intacta en `01_sources/index.html` como referencia. Desde el 2026-11-29 el código vivo es el proyecto de `app/`. Este archivo resume qué hace, hacia dónde va y qué falta.
+
+## Proyecto (`app/`)
+
+Vite + JavaScript sin framework. Todos los comandos se lanzan desde `app/`:
+
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Servidor local con recarga (http://localhost:5173) |
+| `npm test` | Pruebas unitarias (Vitest) de anclas, sincronización, diferencias y texto |
+| `npm run test:e2e` | Pruebas en navegador (Playwright, Chromium y WebKit) |
+| `npm run lint` / `npm run format` | ESLint / Prettier |
+| `npm run build` | Genera `dist/` para publicar |
+
+Módulos en `app/src/`: `config` (constantes y nombre), `state` (estado compartido), `util`, `panes` y `pane-utils` (paneles), `sync` (desplazamiento), `anchors` (encabezados y claves), `jump` («Ir a…»), `diff`, `load-pdf`, `load-html` (Word y texto), `files`, `comments`, `concordance` (cálculo de la tabla de correspondencias) y `concordance-view` (su ventana), `export`, `controls`, `pwa` (instalación, sin conexión y «Abrir con»), `samples` (documentos de ejemplo), `main` (arranque).
+
+- **PWA** (`vite-plugin-pwa`): manifiesto y service worker se configuran en `vite.config.js` y solo existen en la versión compilada (`npm run build` + `npm run preview`, puerto 4173), no en `npm run dev`. El icono es `public/icon.svg`; los PNG se regeneran con `node scripts/make-icons.mjs`. `base: './'` permite publicarla en cualquier ruta.
+- El nombre de la aplicación, el autor y la dirección del código fuente están solo en `app/.env` (`VITE_APP_NAME`, `VITE_APP_AUTHOR`, `VITE_SOURCE_URL`). Se muestran en «Acerca de» (`about.js`).
+- **Licencia: AGPL-3.0-only**, © Roi Branco. Texto en `LICENSE`; cada archivo de `app/src/` lleva su aviso.
+- Ningún módulo toca la página al importarse: los manejadores de eventos se registran en funciones `init…` que llama `main.js`. Así las pruebas unitarias corren sin navegador.
+- `tests/e2e/baseline/` guarda lo que hacía el prototipo original (grabado con `RECORD=1 BASE_URL=…`). No regrabar salvo cambio de comportamiento intencionado.
+- Los documentos de prueba que no deban publicarse van en `fixtures-privadas/` (excluida de git).
+- pdf.js sigue en la versión 3.11.174 a propósito: la 4 cambia la API. Actualizar es una tarea aparte.
+
+## Qué es y para quién
+
+Herramienta para leer y cotejar varios documentos normativos en paralelo. Pensada para quien compara normas artículo por artículo: reglamentos, normativa europea frente a su adaptación nacional, ediciones sucesivas de un mismo texto.
+
+**Orientación del producto:** no es un comparador de dos versiones de un contrato (eso ya lo hacen Draftable, Acrobat o Word en Windows). Es un **lector de concordancias**: hasta cuatro normas relacionadas, que pueden no ser versiones una de otra, alineadas por artículo, con una **tabla de correspondencias** como resultado. Todo se procesa en local; ningún documento sale del equipo.
+
+## Qué hace hoy
+
+- Hasta 4 paneles; abrir con botón o arrastrando un archivo sobre un panel.
+- Formatos: PDF (pdf.js), Word .docx (mammoth, convertido a HTML), .txt y .md. Se pueden mezclar.
+- Tres modos de sincronización del desplazamiento:
+  - **Por artículos:** empareja anclas entre documentos (subsecuencia común más larga sobre las claves) e interpola la posición entre parejas. Línea de lectura al 25 % de la altura.
+  - **Proporcional:** mismo porcentaje del documento.
+  - **Desfase fijo:** misma distancia, conservando el desfase.
+- Desvincular: botón «Sinc.» por panel, botón global «Vinculado» y tecla ⌥ mientras se desplaza.
+- Detección de encabezados: «Artículo N» (también Article, Artigo, Art.), título, capítulo, sección, anexo, disposición, definiciones; estilos de encabezado en Word; tamaño de letra o mayúsculas en PDF. Patrones alternativos: apartados numerados (4.2.1) o expresión regular propia. Índice por panel y «Ir a…» global.
+- Diferencias palabra por palabra dentro de cada pareja de artículos, con A como referencia. Se pintan con la API CSS Custom Highlight, sin modificar el DOM.
+- **Tabla de correspondencias** (botón en la cabecera): A frente a otro documento, una fila por artículo con tipo (sin cambios, modificado, nuevo, suprimido, renumerado, renumerado y modificado) y el texto de ambos con las palabras distintas marcadas. Filtro «Solo cambios», botón «Ir» por fila y exportación a Excel (`write-excel-file`) y Word. Un suprimido y un nuevo se funden en «renumerado» si su texto sin encabezado coincide en un 75 % de palabras (`UMBRAL_RENUMERADO`); también cubre artículos retitulados o movidos. Compara solo A con un documento cada vez.
+- Comentarios sobre texto seleccionado, guardados en `localStorage` por nombre y tamaño de archivo.
+- Edición de texto solo en Word y texto (`contenteditable`).
+- Guardar: .docx nuevo con comentarios de Word (librería `docx`) o PDF original con anotaciones de subrayado (`pdf-lib`), como descarga normal del navegador.
+
+Probado solo con los dos documentos de ejemplo ficticios y con un PDF y un Word sintéticos, en Chromium y WebKit sin interfaz. **No está probado con documentos reales, ni en Safari real, ni en tablets.**
+
+## Limitaciones conocidas
+
+- El .docx guardado es una copia reconstruida: conserva texto, encabezados, negrita, listas, tablas y comentarios; pierde estilos, imágenes, encabezados y pies de página. No hay control de cambios.
+- Word se muestra como texto corrido, no con su paginación real.
+- No lee .doc antiguo ni PDF escaneados sin capa de texto.
+- **Publicación:** el código está en <https://github.com/Parallel-docs/parallel-docs> y la aplicación en <https://parallel-docs.github.io/parallel-docs/> (GitHub Pages). `.github/workflows/publicar.yml` la compila y publica en cada subida a `main`. Para instalarla desde el propio equipo sin internet sigue valiendo `Instalar o actualizar Parallel Docs.command` (compila, sirve en localhost:4173 y abre Edge o Chrome).
+- Sin probar a mano: el botón «Instalar», «Abrir con» desde Finder y la instalación en iOS, iPadOS y Android. Las pruebas automáticas cubren el manifiesto y el uso sin conexión en Chromium.
+- `Abrir Parallel Docs.command` (raíz) arranca el servidor de desarrollo; sirve para probar cambios, no para instalar.
+- Sin teclado ⌥ en tablets; la selección táctil para comentar no está resuelta.
+- Las pruebas automáticas usan documentos sintéticos; faltan normas reales.
+
+## Lista de trabajo aprobada
+
+Primero, antes de añadir funciones (hecho el 2026-11-29, salvo las pruebas con documentos reales):
+
+1. Convertir el archivo único en un proyecto: módulos separados (carga de documentos, sincronización, anclas, diferencias, comentarios, exportación, interfaz), dependencias instaladas en local, control de versiones y pruebas automáticas con documentos reales.
+2. Sustituir las dependencias de `window.claude` por equivalentes estándar.
+
+Después, por orden de utilidad:
+
+3. (Hecho el 2026-12-01, primera versión.) **Tabla de correspondencias / informe de cambios** exportable a Word o Excel: artículo, tipo (nuevo, suprimido, modificado, renumerado) y texto antes y después.
+4. Saltar al cambio siguiente o anterior con el teclado.
+5. Filtrar ruido: ignorar puntuación, mayúsculas y renumeraciones; detectar artículos movidos.
+6. Guardar la sesión: reabrir el mismo conjunto de documentos con posiciones y comentarios.
+7. Arrastrar varios archivos a la vez y repartirlos en los paneles.
+8. Abrir archivos .html guardados (normas publicadas en web).
+9. Identidad gráfica (ver abajo).
+10. (Hecho y publicado el 2026-12-01.) PWA: instalable y sin conexión, en macOS, Windows, Linux, iPadOS y Android.
+11. OCR para PDF escaneados.
+12. Documentos en idiomas distintos: la alineación por número ya funciona; con IA, señalar dónde un texto se aparta del otro.
+13. IA por pareja de artículos: explicar si el cambio es de fondo o de redacción. El resaltado determinista es el dato fiable; la IA solo interpreta y debe poder verificarse en pantalla.
+
+Pendiente de decidir: abrir páginas web por URL (exige aplicación de escritorio o servidor intermedio) y editar el .docx original conservando formato.
+
+## Identidad gráfica
+
+Paleta prevista, con este reparto de funciones:
+
+| Color | Hex | Uso |
+|---|---|---|
+| Azul | `#0831b6` | Interfaz, acento principal |
+| Marino | `#000d33` | Barra superior, texto |
+| Blanco | `#e6e7e8` | Fondos |
+| Dorado | `#b4a16b` | Comentarios |
+| Verde | `#148E82` | Texto añadido |
+| Rojo | `#B2344F` | Texto eliminado |
+
+Tipografía: una condensada de licencia libre para títulos.
+
+## Nombre
+
+**Parallel Docs**. Se define en `app/.env`.
+
+## Licencia y distribución
+
+Código abierto con AGPL-3.0 y uso gratuito. Las licencias de las librerías son compatibles (pdf.js Apache-2.0, mammoth BSD-2, docx, pdf-lib y write-excel-file MIT).

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>%VITE_APP_NAME%</title>
+    <meta name="theme-color" content="#0b1f4b" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  </head>
+  <body>
+    <header>
+      <h1>%VITE_APP_NAME%</h1>
+      <div class="seg" role="group" aria-label="Modo de sincronización">
+        <button data-m="anchor" aria-pressed="true" title="Alinea por artículos y encabezados">
+          Por artículos
+        </button>
+        <button data-m="prop" aria-pressed="false" title="Todos avanzan el mismo porcentaje">
+          Proporcional
+        </button>
+        <button data-m="fixed" aria-pressed="false" title="Todos avanzan la misma distancia">
+          Desfase fijo
+        </button>
+      </div>
+      <button
+        class="btn"
+        id="link"
+        aria-pressed="true"
+        title="Activa o desactiva el desplazamiento conjunto de todos"
+      >
+        Vinculado
+      </button>
+      <div class="grp">
+        <span class="lab">Alinear por</span>
+        <select id="preset" aria-label="Qué usar para alinear">
+          <option value="auto">Artículos y encabezados</option>
+          <option value="art">Solo artículos</option>
+          <option value="num">Apartados numerados (4.2.1)</option>
+          <option value="custom">Expresión propia…</option>
+        </select>
+        <input id="custom" hidden placeholder="p. ej. ^Regla (\d+)" aria-label="Expresión regular propia" />
+      </div>
+      <select id="jump" aria-label="Ir a artículo en todos">
+        <option value="">Ir a…</option>
+      </select>
+      <button
+        class="btn"
+        id="diff"
+        aria-pressed="true"
+        title="Resaltar las palabras que cambian respecto a A"
+      >
+        Resaltar diferencias
+      </button>
+      <div class="grp" id="cmpg" hidden>
+        <span class="lab">A frente a</span
+        ><select id="cmp" aria-label="Con qué documento se compara A"></select>
+      </div>
+      <div class="grp" aria-label="Zoom">
+        <button class="btn" id="zm" aria-label="Reducir">−</button><span id="zv">100 %</span
+        ><button class="btn" id="zp" aria-label="Ampliar">+</button>
+      </div>
+      <button
+        class="btn"
+        id="table"
+        title="Artículo por artículo: qué es nuevo, suprimido, modificado o renumerado"
+      >
+        Tabla de correspondencias
+      </button>
+      <button class="btn" id="add">+ Documento</button>
+      <button class="btn" id="about" title="Autoría, licencia y código fuente">Acerca de</button>
+      <button class="btn" id="install" hidden title="Instalar como aplicación en este equipo">
+        Instalar
+      </button>
+      <div class="legend">
+        <span
+          ><i class="sw" style="background: rgba(46, 190, 110, 0.6)"></i>Texto nuevo o cambiado respecto a
+          A</span
+        >
+        <span
+          ><i class="sw" style="background: rgba(224, 17, 95, 0.45)"></i>En A, pero no en el documento
+          comparado</span
+        >
+        <span><i class="sw" style="background: #ffe48a"></i>Comentario</span>
+        <span class="hint"
+          >Mantén <kbd>⌥ Opción</kbd> al desplazar para mover solo uno · selecciona texto para comentar</span
+        >
+      </div>
+    </header>
+    <main id="main"></main>
+    <button id="fab" hidden>Comentar</button>
+    <div id="toast" hidden></div>
+    <input type="file" id="file" accept=".pdf,.docx,.doc,.txt,.md" hidden />
+    <template id="tpl">
+      <section class="pane">
+        <div class="ph">
+          <span class="tag"></span><span class="fn">Vacío</span>
+          <button
+            class="ib"
+            data-act="sync"
+            aria-pressed="true"
+            title="Si se desactiva, este documento no se mueve con los demás ni los mueve"
+          >
+            Sinc.
+          </button>
+          <button class="ib" data-act="cm" title="Comentarios">Notas <span class="cnt">0</span></button>
+          <button
+            class="ib"
+            data-act="edit"
+            aria-pressed="false"
+            title="Editar el texto (Word y texto)"
+            hidden
+          >
+            Editar
+          </button>
+          <button class="ib" data-act="save" title="Guardar una copia con cambios y comentarios" hidden>
+            Guardar
+          </button>
+          <button class="ib" data-act="open" title="Abrir archivo">Abrir</button>
+          <button class="ib" data-act="close" aria-label="Cerrar panel" title="Cerrar panel">×</button>
+        </div>
+        <div class="ph2">
+          <select data-act="toc" aria-label="Índice del documento">
+            <option value="">Índice…</option></select
+          ><span class="meta"></span>
+        </div>
+        <div class="view">
+          <div class="scroller" tabindex="0">
+            <div class="doc">
+              <p class="msg">Arrastra aquí un PDF, un Word (.docx) o un texto, o pulsa «Abrir».</p>
+            </div>
+          </div>
+          <div class="guide"></div>
+          <aside class="drawer" hidden>
+            <div class="dh">
+              <b>Comentarios</b><button class="ib" data-act="copy">Copiar</button
+              ><button class="ib" data-act="cmx" aria-label="Cerrar">×</button>
+            </div>
+            <ol class="cl"></ol>
+          </aside>
+        </div>
+        <div class="drop">Suelta aquí el documento</div>
+      </section>
+    </template>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

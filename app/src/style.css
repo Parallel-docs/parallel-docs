@@ -1,0 +1,708 @@
+/* Parallel Docs · © 2026 Roi Branco · SPDX-License-Identifier: AGPL-3.0-only */
+/* VOICE: clinical work tool, quiet and exact, like a reviewer's lightbox.
+   IDEA: a comparison desk of up to four plates sliding under one shared reading line.
+   PICTURE: the documents themselves, full height, magenta guide across all, diff marks in green and rose.
+   COLOUR and TYPE: oxford blue band, white paper on cool grey ground, magenta accent; Red Hat Display + Red Hat Text.
+   LAYOUT: one wrapping control band, then 1–4 equal columns; stacked rows under 600px. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#e6eaf2, #0a1222);
+  --ink: light-dark(#13203d, #e4e9f5);
+  --mute: light-dark(#5a6684, #9aa6c2);
+  --band: light-dark(#0b1f4b, #070f26);
+  --panel: light-dark(#fff, #111b30);
+  --line: light-dark(#cfd6e4, #24314d);
+  --acc: #e0115f;
+  --chip: rgba(255, 255, 255, 0.12);
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    15px/1.5 'Red Hat Text',
+    system-ui,
+    sans-serif;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+header {
+  background: var(--band);
+  color: #fff;
+  padding: 10px max(1.5vw, 12px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+h1 {
+  font:
+    700 21px/1.05 'Red Hat Display',
+    sans-serif;
+  margin: 0 4px 0 0;
+  white-space: nowrap;
+}
+.grp {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.seg {
+  display: flex;
+  background: var(--chip);
+  border-radius: 10px;
+  padding: 3px;
+}
+.seg button {
+  background: none;
+  color: #cdd6ee;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 11px;
+  min-height: 34px;
+  font: 500 14px 'Red Hat Text';
+  cursor: pointer;
+  white-space: nowrap;
+}
+.seg button[aria-pressed='true'] {
+  background: #fff;
+  color: #0b1f4b;
+  box-shadow: inset 0 -3px 0 var(--acc);
+}
+header .btn,
+header select,
+header input {
+  font: 500 14px 'Red Hat Text';
+  color: #fff;
+  background: var(--chip);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 9px;
+  min-height: 34px;
+  padding: 0 10px;
+}
+header select option {
+  color: #13203d;
+  background: #fff;
+}
+.btn {
+  cursor: pointer;
+  white-space: nowrap;
+}
+#link[aria-pressed='false'] {
+  background: var(--acc);
+  border-color: var(--acc);
+}
+#diff[aria-pressed='true'] {
+  background: #fff;
+  color: #0b1f4b;
+}
+header input {
+  width: 13em;
+}
+header input::placeholder {
+  color: #aab5d3;
+}
+:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.lab {
+  font-size: 13px;
+  color: #aab5d3;
+  white-space: nowrap;
+}
+#zv {
+  min-width: 3.2em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.legend {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: #c3cce6;
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.sw {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 3px;
+  vertical-align: -1px;
+  margin-right: 4px;
+}
+kbd {
+  font: 600 12px 'Red Hat Text';
+  background: var(--chip);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+main {
+  display: grid;
+  grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr));
+  gap: 2px;
+  background: var(--line);
+  min-height: 0;
+}
+.pane {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  background: var(--bg);
+  min-height: 0;
+  position: relative;
+}
+.ph {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  background: var(--panel);
+}
+.tag {
+  font: 700 13px 'Red Hat Display';
+  background: var(--band);
+  color: #fff;
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+.fn {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  padding-left: 4px;
+}
+.ib {
+  font: 500 13px 'Red Hat Text';
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ib[aria-pressed='true'] {
+  background: var(--band);
+  color: #fff;
+  border-color: var(--band);
+}
+.ib[data-act='sync'][aria-pressed='false'] {
+  background: var(--acc);
+  color: #fff;
+  border-color: var(--acc);
+}
+.ph2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 0 8px 6px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.ph2 select {
+  flex: 0 1 14em;
+  font: 500 13px 'Red Hat Text';
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 30px;
+}
+.meta {
+  flex: 1;
+  font-size: 12.5px;
+  color: var(--mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.view {
+  position: relative;
+  min-height: 0;
+}
+.scroller {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  outline: none;
+}
+.guide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 25%;
+  border-top: 2px solid var(--acc);
+  opacity: 0.5;
+  pointer-events: none;
+  z-index: 3;
+}
+.guide::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -6px;
+  border: 5px solid transparent;
+  border-left: 8px solid var(--acc);
+}
+.doc {
+  margin: 0 auto;
+  padding: 14px 12px 60vh;
+  position: relative;
+}
+.page {
+  background: #fff;
+  margin: 0 auto 14px;
+  position: relative;
+  box-shadow:
+    0 1px 2px rgba(10, 20, 45, 0.25),
+    0 6px 18px rgba(10, 20, 45, 0.12);
+}
+.page canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  line-height: 1;
+  text-align: initial;
+  z-index: 1;
+  forced-color-adjust: none;
+}
+.textLayer span,
+.textLayer br {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+}
+.textLayer ::selection {
+  background: rgba(0, 80, 255, 0.28);
+}
+.cmr {
+  position: absolute;
+  z-index: 2;
+  background: rgba(255, 196, 0, 0.38);
+  mix-blend-mode: multiply;
+  cursor: pointer;
+  border-bottom: 2px solid #e0a800;
+}
+.paper {
+  background: #fff;
+  color: #1a1a1a;
+  max-width: calc(780px * var(--z, 1));
+  margin: 0 auto;
+  padding: calc(44px * var(--z, 1)) clamp(16px, 5%, 60px);
+  font:
+    calc(16px * var(--z, 1))/1.6 Georgia,
+    'Times New Roman',
+    serif;
+  box-shadow:
+    0 1px 2px rgba(10, 20, 45, 0.25),
+    0 6px 18px rgba(10, 20, 45, 0.12);
+  outline: none;
+}
+.paper[contenteditable='true'] {
+  box-shadow: 0 0 0 3px var(--acc);
+}
+.paper h1,
+.paper h2,
+.paper h3,
+.paper h4 {
+  font-family: 'Red Hat Display', sans-serif;
+  line-height: 1.2;
+  color: #0b1f4b;
+}
+.paper h1 {
+  font-size: 1.55em;
+}
+.paper h3 {
+  font-size: 1.08em;
+  margin: 1.7em 0 0.5em;
+}
+.paper img {
+  max-width: 100%;
+}
+.paper table {
+  border-collapse: collapse;
+  max-width: 100%;
+}
+.paper td,
+.paper th {
+  border: 1px solid #ccc;
+  padding: 4px 6px;
+  vertical-align: top;
+}
+.sub {
+  color: #666;
+  font-style: italic;
+}
+.note {
+  font: 13px 'Red Hat Text';
+  color: #8a5a00;
+  background: #fff6dc;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+mark.cm {
+  background: #ffe48a;
+  color: inherit;
+  border-bottom: 2px solid #e0a800;
+  cursor: pointer;
+}
+::highlight(dins) {
+  background-color: rgba(46, 190, 110, 0.36);
+}
+::highlight(ddel) {
+  background-color: rgba(224, 17, 95, 0.24);
+}
+.drop {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: none;
+  place-items: center;
+  background: color-mix(in srgb, var(--band) 82%, transparent);
+  color: #fff;
+  font: 700 19px 'Red Hat Display';
+  border: 3px dashed var(--acc);
+}
+.pane.over .drop {
+  display: grid;
+}
+.msg {
+  max-width: 26em;
+  margin: 14vh auto;
+  text-align: center;
+  color: var(--mute);
+  padding: 0 16px;
+}
+.msg.err {
+  color: var(--acc);
+}
+.drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(330px, 92%);
+  z-index: 6;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  box-shadow: -8px 0 24px rgba(10, 20, 45, 0.18);
+  display: flex;
+  flex-direction: column;
+}
+.dh {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.dh b {
+  flex: 1;
+}
+.cl {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  flex: 1;
+}
+.cl li {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+.cl li.flash {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 2px var(--acc);
+}
+.cl q {
+  display: block;
+  font-style: italic;
+  color: var(--mute);
+  font-size: 13px;
+  margin-bottom: 4px;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.cl .t {
+  white-space: pre-wrap;
+}
+.cl .row {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.cl .lost {
+  color: var(--acc);
+  font-size: 12px;
+}
+.empty {
+  color: var(--mute);
+  font-size: 14px;
+  padding: 6px;
+}
+#fab {
+  position: fixed;
+  z-index: 20;
+  background: var(--acc);
+  color: #fff;
+  border: 0;
+  border-radius: 20px;
+  padding: 0 14px;
+  min-height: 36px;
+  font: 600 14px 'Red Hat Text';
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(5, 12, 30, 0.45);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.box {
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 14px;
+  width: min(460px, 100%);
+  padding: 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+.box h2 {
+  font: 700 18px 'Red Hat Display';
+  margin: 0 0 8px;
+}
+.box q {
+  display: block;
+  font-style: italic;
+  color: var(--mute);
+  font-size: 13px;
+  max-height: 4.5em;
+  overflow: auto;
+  margin-bottom: 8px;
+}
+.box textarea {
+  width: 100%;
+  min-height: 110px;
+  font: 16px/1.4 'Red Hat Text';
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px;
+}
+.box .row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+.box button {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: 600 14px 'Red Hat Text';
+  cursor: pointer;
+}
+.box button.pri {
+  background: var(--band);
+  color: #fff;
+  border-color: var(--band);
+}
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 40;
+  background: #13203d;
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  max-width: 90vw;
+}
+@media (max-width: 600px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(var(--n, 2), minmax(0, 1fr));
+  }
+  h1 {
+    font-size: 18px;
+  }
+  .hint {
+    display: none;
+  }
+  header input {
+    width: 100%;
+  }
+  .ph2 select {
+    flex-basis: 9em;
+  }
+}
+
+/* ---------- tabla de correspondencias ---------- */
+.sheet {
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 14px;
+  width: min(1400px, 100%);
+  height: min(900px, 100%);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+.sh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.sh h2 {
+  font: 700 18px 'Red Hat Display';
+  margin: 0;
+}
+.shf {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.shf select {
+  font: 500 13px 'Red Hat Text';
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 30px;
+  max-width: 16em;
+}
+.sum {
+  flex: 1;
+  font-size: 13px;
+  color: var(--mute);
+}
+.st {
+  overflow: auto;
+}
+.st table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+  font-size: 14px;
+}
+.st th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  text-align: left;
+  font: 600 13px 'Red Hat Text';
+  padding: 8px 10px;
+  border-bottom: 2px solid var(--line);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.st th:first-child {
+  width: 150px;
+}
+.st th:last-child {
+  width: 56px;
+}
+.st td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.tx {
+  max-height: 9em;
+  overflow: auto;
+  line-height: 1.45;
+}
+.tp {
+  display: inline-block;
+  font: 600 12px 'Red Hat Text';
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 7px;
+}
+.tp-igual {
+  color: var(--mute);
+}
+.tp-nuevo {
+  background: rgba(46, 190, 110, 0.25);
+  border-color: transparent;
+}
+.tp-suprimido {
+  background: rgba(224, 17, 95, 0.18);
+  border-color: transparent;
+}
+.d-ins {
+  background: rgba(46, 190, 110, 0.36);
+}
+.d-del {
+  background: rgba(224, 17, 95, 0.24);
+}
+.tx .hd {
+  display: block;
+  margin-bottom: 2px;
+}
+#install {
+  background: var(--acc);
+  border-color: var(--acc);
+}
+.about p {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+.about a {
+  color: inherit;
+}
+.about .libs {
+  color: var(--mute);
+  font-size: 13px;
+}
