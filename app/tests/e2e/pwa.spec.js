@@ -16,6 +16,13 @@ test('manifiesto: nombre, iconos y tipos de archivo', async ({ page, request }) 
   expect((await request.get(URL_PWA + 'apple-touch-icon.png')).status()).toBe(200);
 });
 
+test('una versión nueva sustituye a la anterior sin esperar', async ({ request }) => {
+  // Sin estas dos órdenes, la versión nueva queda en espera hasta cerrar todas las ventanas.
+  const sw = await (await request.get(URL_PWA + 'sw.js')).text();
+  expect(sw).toMatch(/self\.skipWaiting\(\)[,;]/);
+  expect(sw).toContain('clientsClaim()');
+});
+
 test('funciona sin conexión: recarga, abre un PDF y exporta', async ({ page, context, browserName }) => {
   test.skip(
     browserName !== 'chromium',

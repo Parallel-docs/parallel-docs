@@ -38,6 +38,11 @@ export default defineConfig(({ mode }) => {
           file_handlers: [{ action: '.', accept: TIPOS_DE_ARCHIVO }],
         },
         workbox: {
+          // La versión nueva sustituye a la anterior en cuanto se descarga, sin esperar a que se
+          // cierren todas las ventanas. Hay que decirlo aquí porque el registro es manual
+          // (injectRegister: false) y en ese caso el complemento no lo activa por su cuenta.
+          skipWaiting: true,
+          clientsClaim: true,
           // Todo lo necesario para trabajar sin conexión, incluidas las librerías que se cargan al exportar.
           globPatterns: ['**/*.{js,css,html,woff2,png,svg}'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
