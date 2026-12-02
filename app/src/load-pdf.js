@@ -7,7 +7,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
 import { state } from './state.js';
 import { schedPaint } from './diff.js';
-import { updMeta, teardown } from './pane-utils.js';
+import { updMeta, teardown, winOf } from './pane-utils.js';
 import { drawMarks } from './comments.js';
 
 export async function loadPdf(p, buf) {
@@ -32,25 +32,7 @@ export async function loadPdf(p, buf) {
   }
   p.vis = new Set();
   layoutPdf(p);
-  p.io = new IntersectionObserver(
-    (es) => {
-      for (const e of es) {
-        const pg = p.pages[e.target.dataset.n - 1];
-        if (!pg) continue;
-        if (e.isIntersecting) {
-          p.vis.add(pg);
-          draw(p, pg);
-        } else {
-          p.vis.delete(pg);
-          pg.div.replaceChildren();
-          pg.rw = 0;
-          pg.tl = null;
-        }
-      }
-    },
-    { root: p.root, rootMargin: '1200px 0px' },
-  );
-  p.pages.forEach((pg) => p.io.observe(pg.div));
+  observePages(p);
   p.metaBase = `PDF · ${pdf.numPages} pág. · leyendo texto…`;
   updMeta(p);
   const hs = [];
@@ -108,6 +90,31 @@ export async function loadPdf(p, buf) {
   }
 }
 
+// Dibuja solo las páginas cercanas a la zona visible. El observador es de la ventana del panel.
+export function observePages(p) {
+  p.io && p.io.disconnect();
+  p.vis = new Set();
+  p.io = new (winOf(p).IntersectionObserver)(
+    (es) => {
+      for (const e of es) {
+        const pg = p.pages[e.target.dataset.n - 1];
+        if (!pg) continue;
+        if (e.isIntersecting) {
+          p.vis.add(pg);
+          draw(p, pg);
+        } else {
+          p.vis.delete(pg);
+          pg.div.replaceChildren();
+          pg.rw = 0;
+          pg.tl = null;
+        }
+      }
+    },
+    { root: p.root, rootMargin: '1200px 0px' },
+  );
+  p.pages.forEach((pg) => p.io.observe(pg.div));
+}
+
 export function layoutPdf(p) {
   const W = Math.max(200, (p.root.clientWidth - 28) * state.zoom);
   p.doc.style.width = W + 24 + 'px';
@@ -122,7 +129,7 @@ export async function draw(p, pg) {
   const W = parseFloat(pg.div.style.width);
   if (pg.busy || Math.abs(pg.rw - W) < 1) return;
   pg.busy = true;
-  const dpr = Math.min(2, devicePixelRatio || 1),
+  const dpr = Math.min(2, winOf(p).devicePixelRatio || 1),
     vp = pg.page.getViewport({ scale: (W / pg.w) * dpr }),
     c = document.createElement('canvas');
   c.width = vp.width | 0;

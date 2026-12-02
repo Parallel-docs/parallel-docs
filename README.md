@@ -16,6 +16,9 @@ Abre <https://parallel-docs.github.io/parallel-docs/> en el navegador. No hay qu
 - Detecta artículos, capítulos, secciones, anexos y disposiciones, y mantiene los documentos alineados al desplazarse.
 - Resalta las diferencias palabra por palabra.
 - Genera una tabla de correspondencias (sin cambios, modificado, nuevo, suprimido, renumerado) exportable a Excel y Word.
+- Para adaptaciones de una norma a otra: enlaces manuales entre artículos (uno a varios) y tabla de trazabilidad con estado y notas.
+- Busca en todos los documentos a la vez y sigue las remisiones del tipo «artículo 12».
+- Saca un documento a otra ventana para trabajar con dos monitores.
 - Permite comentar texto; en PDF los comentarios se guardan como anotaciones estándar.
 - Se instala como aplicación y funciona sin conexión.
 

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { $, $$ } from './util.js';
 import { state, panes } from './state.js';
-import { addPane, setZoom } from './panes.js';
+import { setZoom } from './panes.js';
+import { pick } from './files.js';
 import { rebase, sync } from './sync.js';
 import { scan, changed } from './anchors.js';
 import { runDiff, paint } from './diff.js';
@@ -59,14 +60,8 @@ export function initControls() {
     state.cmpWith = +e.target.value;
     runDiff();
   });
-  $('#add').addEventListener('click', () => {
-    const p = addPane();
-    if (p) {
-      state.target = p;
-      $('#file').value = '';
-      $('#file').click();
-    }
-  });
+  // Los archivos elegidos van a los huecos vacíos y, si no quedan, a paneles nuevos.
+  $('#add').addEventListener('click', () => pick(null));
   $('#zm').addEventListener('click', () => setZoom(state.zoom - 0.1));
   $('#zp').addEventListener('click', () => setZoom(state.zoom + 0.1));
 }

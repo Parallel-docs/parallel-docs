@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Tabla de correspondencias entre el documento de referencia (A) y otro (X).
 // Solo calcula: no toca la página. La vista está en concordance-view.js.
-import { pairs } from './sync.js';
+import { chain, links } from './sync.js';
 import { cmpSeg, WN } from './diff.js';
+import { getStatus } from './links.js';
 
 export const TIPOS = {
   igual: 'Sin cambios',
@@ -143,7 +144,7 @@ export function buildConcordance(A, X) {
   const empty = { anchor: null, t0: 0, tBody: 0, t1: 0 };
   if (preA || preX) rows.push(rowBoth(A, preA || empty, X, preX || empty));
 
-  const partner = new Map(pairs(A, X));
+  const partner = new Map(chain(A, X));
   let j = 0;
   for (const sa of segA) {
     const xa = partner.get(sa.anchor);
@@ -156,6 +157,20 @@ export function buildConcordance(A, X) {
   }
   while (j < segX.length) rows.push(rowOnlyX(X, segX[j++]));
 
+  // Enlaces hechos a mano que se cruzan con los demás: la persona ha dicho que ese artículo
+  // suprimido y ese nuevo son el mismo, así que se funden sin exigir parecido.
+  for (const [a, x] of links(A, X)) {
+    if (partner.get(a) === x) continue;
+    const g = rows.find((r) => r.type === 'suprimido' && r.a === a),
+      n = rows.find((r) => r.type === 'nuevo' && r.x === x);
+    if (!g || !n) continue;
+    const merged = rowBoth(A, g.sa, X, n.sx);
+    const same = plain(A, g.sa.tBody, g.sa.t1).join(' ') === plain(X, n.sx.tBody, n.sx.t1).join(' ');
+    merged.type = same ? 'renumerado' : 'renumeradoMod';
+    merged.manual = true;
+    rows[rows.indexOf(n)] = merged;
+    rows.splice(rows.indexOf(g), 1);
+  }
   detectRenumbered(A, X, rows);
   const counts = Object.fromEntries(Object.keys(TIPOS).map((t) => [t, 0]));
   for (const r of rows) counts[r.type]++;
@@ -175,4 +190,63 @@ export const summary = (counts) =>
   Object.keys(TIPOS)
     .filter((t) => counts[t])
     .map((t) => `${RESUMEN[t]}: ${counts[t]}`)
+    .join(' · ');
+
+/* ---------- trazabilidad ---------- */
+// Para una adaptación (una norma que recoge los requisitos de otra) la pregunta no es qué ha
+// cambiado, sino dónde está recogido cada punto del documento de origen.
+export const ESTADOS = {
+  recogido: 'Recogido',
+  parcial: 'Recogido en parte',
+  restrictivo: 'Más restrictivo',
+  noRecogido: 'No recogido',
+  noAplica: 'No aplica',
+  sinOrigen: 'Sin origen',
+};
+// Estados que puede elegir la persona para un punto del origen.
+export const ESTADOS_ELEGIBLES = ['recogido', 'parcial', 'restrictivo', 'noRecogido', 'noAplica'];
+
+// Una fila por cada artículo de A con los artículos de X que le corresponden (ninguno, uno o
+// varios), y al final los artículos de X que no vienen de ninguno de A.
+export function buildTrace(A, X) {
+  const segA = new Map(segments(A).map((s) => [s.anchor, s])),
+    segX = new Map(segments(X).map((s) => [s.anchor, s]));
+  const side = (p, seg) => ({
+    label: seg.anchor.label,
+    words: words(p, seg.t0, seg.t1),
+    head: words(p, seg.t0, seg.tBody).length,
+  });
+  const byA = new Map(),
+    usedX = new Set();
+  for (const [a, x, manual] of links(A, X)) {
+    if (!byA.has(a)) byA.set(a, []);
+    byA.get(a).push({ x, manual, ...side(X, segX.get(x)) });
+    usedX.add(x);
+  }
+  const rows = A.anchors.map((a) => {
+    const targets = (byA.get(a) || []).sort((p, q) => p.x.i - q.x.i),
+      st = getStatus(A, X, a) || {},
+      auto = targets.length ? 'recogido' : 'noRecogido';
+    return { a, ...side(A, segA.get(a)), targets, auto, estado: st.e || auto, nota: st.n || '' };
+  });
+  for (const x of X.anchors)
+    if (!usedX.has(x))
+      rows.push({
+        a: null,
+        label: '',
+        words: [],
+        head: 0,
+        targets: [{ x, manual: false, ...side(X, segX.get(x)) }],
+        auto: 'sinOrigen',
+        estado: 'sinOrigen',
+        nota: '',
+      });
+  const counts = Object.fromEntries(Object.keys(ESTADOS).map((e) => [e, 0]));
+  for (const r of rows) counts[r.estado]++;
+  return { rows, counts };
+}
+export const traceSummary = (counts) =>
+  Object.keys(ESTADOS)
+    .filter((e) => counts[e])
+    .map((e) => `${ESTADOS[e]}: ${counts[e]}`)
     .join(' · ');

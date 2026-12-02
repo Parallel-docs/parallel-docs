@@ -1,9 +1,9 @@
 // Parallel Docs · © 2026 Roi Branco
 // SPDX-License-Identifier: AGPL-3.0-only
 import { LET } from './config.js';
-import { state, panes } from './state.js';
-import { pairs } from './sync.js';
-import { updMeta } from './pane-utils.js';
+import { state, panes, hooks } from './state.js';
+import { chain, links } from './sync.js';
+import { updMeta, winOf } from './pane-utils.js';
 
 let dT = 0,
   pT = 0;
@@ -74,6 +74,9 @@ export function cmpSeg(A, a0, a1, X, x0, x1, ca, cx) {
   while (j < m) mB(s + j++);
 }
 
+// Palabra donde termina el artículo que empieza en el ancla a.
+export const endTok = (p, a) => (p.anchors[a.i + 1] ? p.anchors[a.i + 1].tok : p.toks.length);
+
 export function runDiff() {
   panes.forEach((p) => {
     p.chg = new Set();
@@ -83,21 +86,46 @@ export function runDiff() {
   if (A && A.kind)
     for (const [i, X] of panes.entries()) {
       if (!i || !X.kind) continue;
-      const P = pairs(A, X),
+      const P = chain(A, X),
+        all = links(A, X),
         ca = new Set(),
         cx = new Set(),
         ba = [0, ...P.map((q) => q[0].tok), A.toks.length],
         bx = [0, ...P.map((q) => q[1].tok), X.toks.length];
       for (let k = 0; k < ba.length - 1; k++) cmpSeg(A, ba[k], ba[k + 1], X, bx[k], bx[k + 1], ca, cx);
+      // Enlaces manuales que se cruzan con los demás: esos dos artículos se comparan entre sí,
+      // y su resultado sustituye al de la comparación por tramos.
+      if (all.length > P.length) {
+        const inA = new Set(P.map((q) => q[0])),
+          inX = new Set(P.map((q) => q[1]));
+        for (const [a, x] of all) {
+          if (P.some((q) => q[0] === a && q[1] === x)) continue;
+          const ta = new Set(),
+            tx = new Set(),
+            a1 = endTok(A, a),
+            x1 = endTok(X, x);
+          cmpSeg(A, a.tok, a1, X, x.tok, x1, ta, tx);
+          if (!inA.has(a)) {
+            for (let k = a.tok; k < a1; k++) ca.delete(k);
+            ta.forEach((k) => ca.add(k));
+            inA.add(a);
+          }
+          if (!inX.has(x)) {
+            for (let k = x.tok; k < x1; k++) cx.delete(k);
+            tx.forEach((k) => cx.add(k));
+            inX.add(x);
+          }
+        }
+      }
       X.chg = cx;
       if (i === state.cmpWith) A.chg = ca;
-      const used = new Set(P.flat()),
+      const used = new Set(all.flatMap((q) => [q[0], q[1]])),
         lab = (arr) =>
           arr.filter((a) => !used.has(a) && !a.key.startsWith('h:')).map((a) => a.label.split(/[.:]/)[0]);
       const only = lab(X.anchors),
         miss = lab(A.anchors);
       X.sum =
-        `frente a A: ${P.length} emparejados · ${cx.size} palabras distintas` +
+        `frente a A: ${new Set(all.map((q) => q[0])).size} emparejados · ${cx.size} palabras distintas` +
         (only.length ? ` · solo aquí: ${only.slice(0, 4).join(', ')}${only.length > 4 ? '…' : ''}` : '') +
         (miss.length ? ` · falta: ${miss.slice(0, 4).join(', ')}${miss.length > 4 ? '…' : ''}` : '');
       if (i === state.cmpWith) A.sum = `referencia · ${ca.size} palabras no están en ${LET[i]}`;
@@ -106,48 +134,70 @@ export function runDiff() {
   paint();
 }
 
+// Dónde está en pantalla una palabra: sus nodos de texto, o null si su página no está dibujada.
+function spot(p, t) {
+  let node, n2, blk;
+  if (p.kind === 'pdf') {
+    const pg = p.pages[t.pg],
+      d = pg && pg.tl && pg.tl[t.k];
+    node = n2 = d && d.firstChild;
+    blk = t.pg + ':' + t.k;
+  } else {
+    node = t.n;
+    n2 = t.n2;
+    blk = t.b;
+  }
+  if (!node || !node.isConnected || !n2.isConnected || t.s > node.length || t.e > n2.length) return null;
+  return { node, n2, blk };
+}
+
+// Convierte una lista de palabras (por su posición) en tramos de texto de la página.
+// Las palabras seguidas del mismo bloque se unen en un solo tramo.
+export function tokRanges(p, ks) {
+  const out = [];
+  let last = null,
+    lk = -2;
+  for (const k of [...ks].sort((a, b) => a - b)) {
+    const t = p.toks[k],
+      sp = t && spot(p, t); // sin palabra: índice de un documento anterior, se recalcula después
+    if (!sp) {
+      last = null;
+      continue;
+    }
+    if (last && lk === k - 1 && last.blk === sp.blk) last.setEnd(sp.n2, t.e);
+    else {
+      last = sp.node.ownerDocument.createRange();
+      last.setStart(sp.node, t.s);
+      last.setEnd(sp.n2, t.e);
+      last.blk = sp.blk;
+      out.push(last);
+    }
+    lk = k;
+  }
+  return out;
+}
+
+// Publica un resaltado con nombre. Cada ventana tiene su propio registro de resaltados.
+export function publish(name, list, priority = 0) {
+  const per = new Map([window, ...panes.map(winOf)].map((w) => [w, []]));
+  for (const [p, rs] of list) per.get(winOf(p)).push(...rs);
+  for (const [w, rs] of per) {
+    if (!w.CSS || !w.CSS.highlights || typeof w.Highlight === 'undefined') continue;
+    const h = new w.Highlight(...rs);
+    h.priority = priority;
+    w.CSS.highlights.set(name, h);
+  }
+}
+
 export function paint() {
-  if (!window.CSS || !CSS.highlights || typeof Highlight === 'undefined') return;
+  if (typeof window === 'undefined') return;
   const ins = [],
     del = [];
-  if (state.showDiff)
-    panes.forEach((p, i) => {
-      let last = null,
-        lk = -2;
-      for (const k of [...p.chg].sort((a, b) => a - b)) {
-        const t = p.toks[k];
-        if (!t) {
-          // índice de un documento anterior: se recalcula en el siguiente runDiff
-          last = null;
-          continue;
-        }
-        let node;
-        let n2, blk;
-        if (p.kind === 'pdf') {
-          const pg = p.pages[t.pg],
-            d = pg && pg.tl && pg.tl[t.k];
-          node = n2 = d && d.firstChild;
-          blk = t.pg + ':' + t.k;
-        } else {
-          node = t.n;
-          n2 = t.n2;
-          blk = t.b;
-        }
-        if (!node || !node.isConnected || !n2.isConnected || t.s > node.length || t.e > n2.length) {
-          last = null;
-          continue;
-        }
-        if (last && lk === k - 1 && last.blk === blk) last.setEnd(n2, t.e);
-        else {
-          last = new Range();
-          last.setStart(node, t.s);
-          last.setEnd(n2, t.e);
-          last.blk = blk;
-          (i === 0 ? del : ins).push(last);
-        }
-        lk = k;
-      }
-    });
-  CSS.highlights.set('dins', new Highlight(...ins));
-  CSS.highlights.set('ddel', new Highlight(...del));
+  if (state.showDiff) panes.forEach((p, i) => (i === 0 ? del : ins).push([p, tokRanges(p, p.chg)]));
+  publish('dins', ins);
+  publish('ddel', del);
+  // Segundo interruptor, por estilos: algunos navegadores no repintan al vaciar el registro.
+  for (const w of new Set([window, ...panes.map(winOf)]))
+    w.document.documentElement.classList.toggle('nodiff', !state.showDiff);
+  hooks.paint.forEach((f) => f());
 }

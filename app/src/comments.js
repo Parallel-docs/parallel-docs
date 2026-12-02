@@ -60,7 +60,7 @@ export function loadCm(p) {
 }
 
 export function textNodes(root) {
-  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT),
+  const w = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT),
     a = [];
   let n;
   while ((n = w.nextNode())) a.push(n);
@@ -77,7 +77,7 @@ export function textOffset(root, node, off) {
 }
 
 export function rangeAt(root, off, len) {
-  const r = document.createRange();
+  const r = root.ownerDocument.createRange();
   let t = 0,
     s = false;
   for (const n of textNodes(root)) {
@@ -143,9 +143,9 @@ export function unwrap(p, id) {
   });
 }
 
-export function ask(title, init, quote) {
+export function ask(title, init, quote, doc = document) {
   return new Promise((res) => {
-    const m = document.createElement('div');
+    const m = doc.createElement('div');
     m.className = 'modal';
     m.innerHTML = `<div class="box" role="dialog" aria-modal="true"><h2></h2><q></q><textarea></textarea><div class="row"><button data-x>Cancelar</button><button class="pri" data-ok>Guardar</button></div></div>`;
     $('h2', m).textContent = title;
@@ -154,7 +154,7 @@ export function ask(title, init, quote) {
     else q.remove();
     const ta = $('textarea', m);
     ta.value = init || '';
-    document.body.appendChild(m);
+    doc.body.appendChild(m);
     ta.focus();
     const done = (v) => {
       m.remove();
@@ -259,7 +259,7 @@ export function goCm(p, c) {
 export async function editCm(p, id) {
   const c = p.comments.find((c) => c.id === id);
   if (!c) return;
-  const t = await ask('Editar comentario', c.text, c.quote);
+  const t = await ask('Editar comentario', c.text, c.quote, p.el.ownerDocument);
   if (t) {
     c.text = t;
     saveCm(p);
@@ -295,36 +295,34 @@ export async function copyCm(p) {
   }
 }
 
-let fab = null;
-
-let selR = null,
-  selP = null,
-  sT = 0;
-
-export function checkSel() {
-  const s = getSelection();
-  if (!s.rangeCount || s.isCollapsed) {
-    fab.hidden = true;
-    return;
-  }
-  const r = s.getRangeAt(0),
-    p = panes.find((p) => p.kind && p.doc.contains(r.commonAncestorContainer));
-  const sp = r.startContainer.nodeType === 3 ? r.startContainer.parentElement : r.startContainer;
-  if (!p || !r.toString().trim() || (p.kind === 'pdf' && !sp.closest('.textLayer'))) {
-    fab.hidden = true;
-    return;
-  }
-  selR = r.cloneRange();
-  selP = p;
-  const b = r.getBoundingClientRect();
-  fab.style.left = Math.min(innerWidth - 130, Math.max(8, b.left)) + 'px';
-  fab.style.top = Math.min(innerHeight - 50, b.bottom + 8) + 'px';
-  fab.hidden = false;
-}
-
-export function initComments() {
-  fab = $('#fab');
-  document.addEventListener('selectionchange', () => {
+// Botón «Comentar» que aparece junto al texto seleccionado. Cada ventana tiene el suyo.
+export function initComments(W = window) {
+  const D = W.document,
+    fab = $('#fab', D);
+  let selR = null,
+    selP = null,
+    sT = 0;
+  const checkSel = () => {
+    const s = W.getSelection();
+    if (!s.rangeCount || s.isCollapsed) {
+      fab.hidden = true;
+      return;
+    }
+    const r = s.getRangeAt(0),
+      p = panes.find((p) => p.kind && p.doc.contains(r.commonAncestorContainer));
+    const sp = r.startContainer.nodeType === 3 ? r.startContainer.parentElement : r.startContainer;
+    if (!p || !r.toString().trim() || (p.kind === 'pdf' && !sp.closest('.textLayer'))) {
+      fab.hidden = true;
+      return;
+    }
+    selR = r.cloneRange();
+    selP = p;
+    const b = r.getBoundingClientRect();
+    fab.style.left = Math.min(W.innerWidth - 130, Math.max(8, b.left)) + 'px';
+    fab.style.top = Math.min(W.innerHeight - 50, b.bottom + 8) + 'px';
+    fab.hidden = false;
+  };
+  D.addEventListener('selectionchange', () => {
     clearTimeout(sT);
     sT = setTimeout(checkSel, 150);
   });
@@ -334,8 +332,8 @@ export function initComments() {
     const r = selR,
       p = selP;
     if (!r || !p) return;
-    const t = await ask('Nuevo comentario', '', r.toString().slice(0, 300));
+    const t = await ask('Nuevo comentario', '', r.toString().slice(0, 300), D);
     if (t) createComment(p, r, t);
-    getSelection().removeAllRanges();
+    W.getSelection().removeAllRanges();
   });
 }

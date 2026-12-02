@@ -42,9 +42,8 @@ describe('mapY: posición equivalente en el otro documento', () => {
   it('sin parejas, proporcional', () => {
     expect(mapY(panel(3, 1000, []), panel(4, 3000, []), 200)).toBe(600);
   });
-  it('pairs guarda también la dirección inversa', () => {
-    pairs(s, t);
-    expect(pc.get('2>1').map(([a, b]) => [a.y, b.y])).toEqual([
+  it('pairs da también la dirección inversa', () => {
+    expect(pairs(t, s).map(([a, b]) => [a.y, b.y])).toEqual([
       [300, 100],
       [900, 500],
     ]);

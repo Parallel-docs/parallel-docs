@@ -622,7 +622,7 @@ mark.cm {
   max-width: 16em;
 }
 .sum {
-  flex: 1;
+  flex: 1 1 16em;
   font-size: 13px;
   color: var(--mute);
 }
@@ -705,4 +705,197 @@ mark.cm {
 .about .libs {
   color: var(--mute);
   font-size: 13px;
+}
+
+/* ---------- hueco vacío ---------- */
+.vacio {
+  margin: 4vh 14px;
+  padding: 6vh 16px;
+  border: 2px dashed var(--line);
+  border-radius: 14px;
+  text-align: center;
+}
+.vacio .msg {
+  margin: 0 auto 14px;
+}
+.acts {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.btn2 {
+  font: 600 14px 'Red Hat Text';
+  color: #fff;
+  background: var(--band);
+  border: 1px solid var(--band);
+  border-radius: 9px;
+  min-height: 36px;
+  padding: 0 14px;
+  cursor: pointer;
+}
+.btn2.sec {
+  background: none;
+  color: var(--ink);
+  border-color: var(--line);
+}
+.recent {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.recent:empty {
+  display: none;
+}
+.rh {
+  margin: 0 0 2px;
+  font: 600 12px 'Red Hat Text';
+  color: var(--mute);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.rc {
+  font: 500 14px 'Red Hat Text';
+  color: var(--ink);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- cabecera de panel ---------- */
+.ib.mv {
+  padding: 6px 7px;
+}
+.ib:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.ib[data-act='pop'][aria-pressed='true'] {
+  background: var(--acc);
+  color: #fff;
+  border-color: var(--acc);
+}
+
+/* ---------- búsqueda y referencias ---------- */
+.find {
+  flex-wrap: nowrap;
+}
+#find {
+  width: 12em;
+}
+#findn {
+  font-size: 13px;
+  color: #c3cce6;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+::highlight(find) {
+  background-color: rgba(255, 213, 74, 0.6);
+}
+::highlight(findcur) {
+  background-color: #ff8a00;
+  color: #000;
+}
+::highlight(xref) {
+  color: light-dark(#0831b6, #9db4ff);
+  text-decoration: underline dotted;
+}
+.nodiff ::highlight(dins),
+.nodiff ::highlight(ddel) {
+  background-color: transparent;
+}
+
+/* ---------- ventana secundaria: un solo panel, sin controles ---------- */
+.popout body {
+  grid-template-rows: minmax(0, 1fr);
+}
+.popout header {
+  display: none;
+}
+.popout main {
+  --n: 1;
+}
+.popout [data-act='left'],
+.popout [data-act='right'] {
+  display: none;
+}
+
+/* ---------- tabla de trazabilidad ---------- */
+.seg2 {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.seg2 button {
+  font: 500 13px 'Red Hat Text';
+  color: var(--ink);
+  background: none;
+  border: 0;
+  min-height: 30px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+.seg2 button[aria-pressed='true'] {
+  background: var(--band);
+  color: #fff;
+}
+.st .tz th:first-child {
+  width: 170px;
+}
+.st .tz th:nth-child(4) {
+  width: 18%;
+}
+.tg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: start;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--line);
+}
+.org {
+  font: 600 11px 'Red Hat Text';
+  color: var(--mute);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+.org.man {
+  color: #fff;
+  background: var(--band);
+  border-color: var(--band);
+}
+.st select,
+.st input {
+  font: 500 13px 'Red Hat Text';
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 30px;
+  width: 100%;
+  padding: 0 6px;
+}
+.es-recogido {
+  border-color: #148e82 !important;
+}
+.es-parcial,
+.es-restrictivo {
+  border-color: #b4a16b !important;
+}
+.es-noRecogido,
+.es-sinOrigen {
+  border-color: var(--acc) !important;
+  background: rgba(224, 17, 95, 0.12) !important;
 }

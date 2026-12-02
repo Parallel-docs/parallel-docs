@@ -8,3 +8,4 @@ export const SOURCE_URL = import.meta.env.VITE_SOURCE_URL || '';
 export const GUIDE = 0.25; // línea de lectura: fracción de la altura del panel
 export const LET = 'ABCD'; // letras de los paneles
 export const MAXP = 4; // máximo de paneles
+export const MINP = 2; // huecos que se ven siempre, aunque estén vacíos

@@ -101,12 +101,15 @@ const build = (o, ed) =>
     )
     .join('');
 
+// Carga los dos documentos de ejemplo en los huecos vacíos (o en paneles nuevos si no hay).
 export function loadSamples() {
+  const free = panes.filter((p) => !p.kind && !p.busy);
   [
     ['norma-2019.docx', P, 'Edición 2019'],
     ['norma-2026.docx', v2, 'Edición 2026'],
   ].forEach(([n, o, ed], i) => {
-    const p = addPane();
+    const p = free[i] || addPane();
+    if (!p) return;
     p.fname = n;
     p.fkey = 'muestra-' + i;
     $('.fn', p.el).textContent = n;

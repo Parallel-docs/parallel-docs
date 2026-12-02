@@ -7,7 +7,7 @@ const KW =
 const NUM = /^\s*(\d{1,2}(?:\.\d{1,3}){1,4})\.?\s+[A-ZÁÉÍÓÚÑ]/;
 
 import { $, esc, norm } from './util.js';
-import { state, pc } from './state.js';
+import { state, pc, hooks } from './state.js';
 import { recalc, rebase } from './sync.js';
 import { fillJump } from './jump.js';
 import { schedDiff } from './diff.js';
@@ -54,6 +54,7 @@ export function keyFor(p, l) {
 export function scan(p) {
   p.anchors = [];
   p.heads = [];
+  const seen = new Map();
   for (const l of p.lines) {
     if (/\.{4,}|…{2,}|_{4,}/.test(l.text)) continue;
     const k = keyFor(p, l);
@@ -61,6 +62,12 @@ export function scan(p) {
     if (k && !(p.anchors.length && p.anchors[p.anchors.length - 1].key === k))
       p.anchors.push({ key: k, label: l.text.slice(0, 70), el: l.el, frac: l.frac, tok: l.tok, y: 0 });
   }
+  // Posición e identificador estable de cada ancla: su clave y el número de vez que aparece.
+  p.anchors.forEach((a, i) => {
+    seen.set(a.key, (seen.get(a.key) || 0) + 1);
+    a.i = i;
+    a.uid = a.key + '#' + seen.get(a.key);
+  });
   recalc(p);
   $('[data-act=toc]', p.el).innerHTML =
     '<option value="">Índice…</option>' +
@@ -72,6 +79,7 @@ export function changed() {
   fillJump();
   schedDiff();
   rebase();
+  hooks.changed.forEach((f) => f());
 }
 
 export function refresh(p) {

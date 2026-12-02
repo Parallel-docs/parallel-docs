@@ -3,7 +3,7 @@
 import { $, $$, toast } from './util.js';
 import { APP_NAME } from './config.js';
 import { toggleEdit } from './load-html.js';
-import { TIPOS, rowText, summary } from './concordance.js';
+import { TIPOS, ESTADOS, rowText, summary, traceSummary } from './concordance.js';
 
 const LIBS = {
     docx: () => import('docx'),
@@ -20,7 +20,7 @@ const need = (k) =>
   }));
 
 // Descarga estándar del navegador: un enlace temporal a los datos en memoria.
-function download(blob, name) {
+export function download(blob, name) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -294,5 +294,116 @@ export async function exportConcordance(kind, model, A, X, letter) {
   const name = `Correspondencias - ${base(A)} - ${base(X)}.${kind}`;
   const blob = await (kind === 'xlsx' ? concordanceXlsx : concordanceDocx)(model, A, X, letter);
   download(blob, name);
+  return name;
+}
+
+/* ---------- tabla de trazabilidad ---------- */
+const origen = (t) => (t.manual ? 'Manual' : 'Automático');
+
+async function traceXlsx(model, A, X, letter) {
+  const writeExcelFile = (await need('xlsx')).default;
+  const head = (value) => ({ value, fontWeight: 'bold', backgroundColor: '#e6e7e8', wrap: true });
+  const cell = (value) => ({ value: value || null, wrap: true, alignVertical: 'top' });
+  // Una línea de la hoja por cada correspondencia: un artículo de A con varios destinos ocupa varias.
+  const lines = [];
+  for (const r of model.rows) {
+    const ts = r.targets.length ? r.targets : [null];
+    ts.forEach((t, i) =>
+      lines.push([
+        cell(r.label),
+        cell(t ? t.label : ''),
+        cell(ESTADOS[r.estado]),
+        cell(t && r.a ? origen(t) : ''),
+        cell(i ? '' : r.nota),
+        cell(rowText(r.words)),
+        cell(t ? rowText(t.words) : ''),
+      ]),
+    );
+  }
+  const data = [
+    [
+      `Punto en A · ${A.fname}`,
+      `Recogido en ${letter} · ${X.fname}`,
+      'Estado',
+      'Enlace',
+      'Nota',
+      'Texto en A',
+      `Texto en ${letter}`,
+    ].map(head),
+    ...lines,
+  ];
+  const columns = [
+    { width: 30 },
+    { width: 30 },
+    { width: 20 },
+    { width: 12 },
+    { width: 30 },
+    { width: 60 },
+    { width: 60 },
+  ];
+  return writeExcelFile(data, { columns, stickyRowsCount: 1, sheet: 'Trazabilidad' }).toBlob();
+}
+
+async function traceDocx(model, A, X, letter) {
+  const D = await need('docx');
+  const size = 18;
+  const pct = (n) => ({ size: n, type: D.WidthType.PERCENTAGE });
+  const par = (text, bold) => new D.Paragraph({ children: [new D.TextRun({ text, size, bold })] });
+  const cell = (children, w) =>
+    new D.TableCell({ width: pct(w), children: children.length ? children : [par('')] });
+  const body = (o) => [par(o.label, true), par(rowText(o.words.slice(o.head)))];
+  const W = [14, 33, 33, 20];
+  const header = new D.TableRow({
+    tableHeader: true,
+    children: ['Estado', 'Punto en A', `Recogido en ${letter}`, 'Nota'].map((t, i) =>
+      cell([par(t, true)], W[i]),
+    ),
+  });
+  const rows = model.rows.map(
+    (r) =>
+      new D.TableRow({
+        children: [
+          cell([par(ESTADOS[r.estado])], W[0]),
+          cell(r.a ? body(r) : [], W[1]),
+          cell(
+            r.targets.flatMap((t) => [
+              ...body(t),
+              ...(r.a ? [par(`Enlace: ${origen(t).toLowerCase()}`)] : []),
+            ]),
+            W[2],
+          ),
+          cell([par(r.nota)], W[3]),
+        ],
+      }),
+  );
+  const doc = new D.Document({
+    creator: APP_NAME,
+    sections: [
+      {
+        properties: { page: { size: { orientation: D.PageOrientation.LANDSCAPE } } },
+        children: [
+          new D.Paragraph({
+            heading: D.HeadingLevel.HEADING_1,
+            children: [new D.TextRun('Tabla de trazabilidad')],
+          }),
+          new D.Paragraph(`Origen (A): ${A.fname}`),
+          new D.Paragraph(`Destino (${letter}): ${X.fname}`),
+          new D.Paragraph(traceSummary(model.counts)),
+          new D.Paragraph(
+            'Los enlaces automáticos se han deducido de la numeración y no han sido revisados uno a uno; los manuales los ha establecido una persona.',
+          ),
+          new D.Paragraph(''),
+          new D.Table({ width: pct(100), rows: [header, ...rows] }),
+        ],
+      },
+    ],
+  });
+  return D.Packer.toBlob(doc);
+}
+
+export async function exportTrace(kind, model, A, X, letter) {
+  const base = (p) => (p.fname || 'documento').replace(/\.[^.]+$/, '');
+  const name = `Trazabilidad - ${base(A)} - ${base(X)}.${kind}`;
+  download(await (kind === 'xlsx' ? traceXlsx : traceDocx)(model, A, X, letter), name);
   return name;
 }

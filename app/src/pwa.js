@@ -4,19 +4,7 @@
 import { registerSW } from 'virtual:pwa-register';
 import { $ } from './util.js';
 import { MAXP } from './config.js';
-import { panes } from './state.js';
-import { addPane, closePane } from './panes.js';
-import { openFile } from './files.js';
-
-// Reparte los archivos en los paneles A, B, C… y cierra los paneles que sobren.
-export function openFiles(files) {
-  files = files.slice(0, MAXP);
-  files.forEach((f, i) => {
-    const p = panes[i] || addPane();
-    if (p) openFile(p, f);
-  });
-  for (const p of panes.slice(Math.max(1, files.length))) closePane(p);
-}
+import { placeFiles } from './files.js';
 
 export function initPwa() {
   // El service worker guarda una copia de la aplicación en el equipo para abrirla sin red.
@@ -43,6 +31,11 @@ export function initPwa() {
   if (window.launchQueue)
     window.launchQueue.setConsumer(async (launch) => {
       if (!launch.files || !launch.files.length) return;
-      openFiles(await Promise.all(launch.files.slice(0, MAXP).map((h) => h.getFile())));
+      placeFiles(
+        await Promise.all(
+          launch.files.slice(0, MAXP).map(async (handle) => ({ file: await handle.getFile(), handle })),
+        ),
+        null,
+      );
     });
 }

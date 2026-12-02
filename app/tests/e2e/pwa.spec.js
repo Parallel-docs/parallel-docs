@@ -21,6 +21,7 @@ test('funciona sin conexión: recarga, abre un PDF y exporta', async ({ page, co
     browserName !== 'chromium',
     'la simulación sin red con service worker solo es fiable en Chromium',
   );
+  await page.addInitScript(() => delete window.showOpenFilePicker); // ver app.spec.js
   await page.goto(URL_PWA);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect
@@ -35,6 +36,7 @@ test('funciona sin conexión: recarga, abre un PDF y exporta', async ({ page, co
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('.pane')).toHaveCount(2);
+  await page.locator('.pane').first().locator('[data-act=sample]').click();
   await expect(page.locator('.pane .meta').nth(1)).toContainText('emparejados');
 
   const [selector] = await Promise.all([
@@ -50,4 +52,17 @@ test('funciona sin conexión: recarga, abre un PDF y exporta', async ({ page, co
     await page.locator(`.sheet [data-export=${tipo}]`).click();
     expect((await espera).suggestedFilename()).toContain('.' + tipo);
   }
+  await page.locator('.sheet [data-close]').click();
+
+  // La ventana secundaria también carga sin red, y un PDF se vuelve a dibujar en ella.
+  const [ventana] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.locator('.pane').nth(1).locator('[data-act=pop]').click(),
+  ]);
+  await expect(ventana.locator('.pane .fn')).toHaveText('prueba.pdf');
+  await expect(ventana.locator('.page canvas').first()).toBeVisible();
+  await expect(ventana.locator('.textLayer span').first()).toBeAttached();
+  await ventana.close();
+  await expect(page.locator('.pane')).toHaveCount(2);
+  await expect(page.locator('.pane').nth(1).locator('.page canvas').first()).toBeVisible();
 });

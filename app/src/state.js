@@ -13,5 +13,8 @@ export const state = {
   uid: 0, // contador para identificadores
   target: null, // panel que recibirá el archivo elegido
 };
+export const wins = new Set(); // ventanas secundarias abiertas (paneles sacados a otro monitor)
+// Avisos entre módulos sin que se importen unos a otros.
+export const hooks = { changed: [], paint: [] };
 export const panes = []; // paneles abiertos, en orden A, B, C, D
 export const pc = new Map(); // caché de parejas de anclas entre dos paneles

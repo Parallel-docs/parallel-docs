@@ -3,6 +3,7 @@
 import { GUIDE } from './config.js';
 import { state, panes, pc } from './state.js';
 import { markJump } from './jump.js';
+import { allLinks, monotone } from './links.js';
 
 export function recalc(p) {
   const base = p.root.getBoundingClientRect().top - p.root.scrollTop;
@@ -34,15 +35,41 @@ export function lcs(A, B) {
   return out;
 }
 
+// Todas las correspondencias entre s y t (automáticas y manuales), en cualquier orden.
+export function links(s, t) {
+  const k = 'l:' + s.id + '>' + t.id;
+  if (!pc.has(k)) pc.set(k, allLinks(s, t));
+  return pc.get(k);
+}
+
+// Correspondencias que no se cruzan, para comparar texto tramo a tramo.
+// Sin enlaces manuales coincide con la lista completa.
+export function chain(s, t) {
+  const k = 'c:' + s.id + '>' + t.id;
+  if (!pc.has(k)) {
+    const L = links(s, t);
+    pc.set(
+      k,
+      (L.some((q) => q[2]) ? monotone(L) : L).map((q) => [q[0], q[1]]),
+    );
+  }
+  return pc.get(k);
+}
+
+// Una correspondencia por cada artículo de s, en el orden de s. Guía el desplazamiento y los saltos.
 export function pairs(s, t) {
   const k = s.id + '>' + t.id;
   if (!pc.has(k)) {
-    const P = lcs(s.anchors, t.anchors);
-    pc.set(k, P);
-    pc.set(
-      t.id + '>' + s.id,
-      P.map((q) => [q[1], q[0]]),
-    );
+    const L = links(s, t);
+    if (!L.some((q) => q[2])) pc.set(k, chain(s, t));
+    else {
+      const first = new Map();
+      for (const [a, b] of L) if (!first.has(a) || b.i < first.get(a).i) first.set(a, b);
+      pc.set(
+        k,
+        [...first].sort((p, q) => p[0].i - q[0].i),
+      );
+    }
   }
   return pc.get(k);
 }
@@ -58,8 +85,14 @@ export function mapY(s, t, y) {
   const last = i + 1 >= P.length,
     y0 = P[i][0].y,
     z0 = P[i][1].y,
-    y1 = last ? Hs : P[i + 1][0].y,
-    z1 = last ? Ht : P[i + 1][1].y;
+    y1 = last ? Hs : P[i + 1][0].y;
+  let z1 = last ? Ht : P[i + 1][1].y;
+  if (z1 < z0) {
+    // La siguiente correspondencia queda más arriba en t (enlace manual cruzado):
+    // se recorre solo el artículo enlazado, hasta donde empieza el siguiente de t.
+    const nx = t.anchors[P[i][1].i + 1];
+    z1 = nx ? nx.y : Ht;
+  }
   return z0 + ((y - y0) / Math.max(1, y1 - y0)) * (z1 - z0);
 }
 

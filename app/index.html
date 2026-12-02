@@ -66,7 +66,26 @@
       >
         Tabla de correspondencias
       </button>
-      <button class="btn" id="add">+ Documento</button>
+      <button
+        class="btn"
+        id="linkart"
+        title="Enlaza a mano el artículo que está en la línea de lectura de A con el del documento comparado. Si ya están enlazados, quita el enlace. Para colocar cada documento por separado, mantén ⌥ al desplazar."
+      >
+        Enlazar artículos
+      </button>
+      <div class="grp find">
+        <input
+          id="find"
+          type="search"
+          placeholder="Buscar en todos…"
+          aria-label="Buscar en todos los documentos"
+        />
+        <span id="findn"></span>
+        <button class="btn" id="findp" aria-label="Resultado anterior" title="Anterior (Mayús + Intro)">
+          ‹</button
+        ><button class="btn" id="findx" aria-label="Resultado siguiente" title="Siguiente (Intro)">›</button>
+      </div>
+      <button class="btn" id="add" title="Abrir uno o varios archivos">+ Documento</button>
       <button class="btn" id="about" title="Autoría, licencia y código fuente">Acerca de</button>
       <button class="btn" id="install" hidden title="Instalar como aplicación en este equipo">
         Instalar
@@ -89,11 +108,22 @@
     <main id="main"></main>
     <button id="fab" hidden>Comentar</button>
     <div id="toast" hidden></div>
-    <input type="file" id="file" accept=".pdf,.docx,.doc,.txt,.md" hidden />
+    <input type="file" id="file" accept=".pdf,.docx,.doc,.txt,.md" multiple hidden />
     <template id="tpl">
       <section class="pane">
         <div class="ph">
-          <span class="tag"></span><span class="fn">Vacío</span>
+          <span class="tag" title="A es el documento de referencia"></span>
+          <button
+            class="ib mv"
+            data-act="left"
+            aria-label="Mover a la izquierda"
+            title="Mover a la izquierda. El primero, A, es la referencia."
+          >
+            ‹</button
+          ><button class="ib mv" data-act="right" aria-label="Mover a la derecha" title="Mover a la derecha">
+            ›
+          </button>
+          <span class="fn">Vacío</span>
           <button
             class="ib"
             data-act="sync"
@@ -116,6 +146,14 @@
             Guardar
           </button>
           <button class="ib" data-act="open" title="Abrir archivo">Abrir</button>
+          <button
+            class="ib"
+            data-act="pop"
+            aria-pressed="false"
+            title="Sacar este documento a otra ventana, por ejemplo para un segundo monitor. Sigue sincronizado."
+          >
+            Ventana
+          </button>
           <button class="ib" data-act="close" aria-label="Cerrar panel" title="Cerrar panel">×</button>
         </div>
         <div class="ph2">
@@ -126,7 +164,16 @@
         <div class="view">
           <div class="scroller" tabindex="0">
             <div class="doc">
-              <p class="msg">Arrastra aquí un PDF, un Word (.docx) o un texto, o pulsa «Abrir».</p>
+              <div class="vacio">
+                <p class="msg">
+                  Arrastra aquí un PDF, un Word (.docx) o un texto. Puedes soltar o elegir varios a la vez.
+                </p>
+                <p class="acts">
+                  <button class="btn2" data-act="open2">Abrir archivo…</button>
+                  <button class="btn2 sec" data-act="sample">Ver ejemplo</button>
+                </p>
+                <div class="recent"></div>
+              </div>
             </div>
           </div>
           <div class="guide"></div>

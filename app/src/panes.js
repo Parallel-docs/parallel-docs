@@ -1,16 +1,39 @@
 // Parallel Docs · © 2026 Roi Branco
 // SPDX-License-Identifier: AGPL-3.0-only
-import { $, toast } from './util.js';
-import { GUIDE, LET, MAXP } from './config.js';
+import { $ } from './util.js';
+import { GUIDE, LET, MAXP, MINP } from './config.js';
 import { state, panes } from './state.js';
 import { recalc, rebase, sync } from './sync.js';
 import { changed, refresh } from './anchors.js';
-import { updMeta, teardown } from './pane-utils.js';
-import { layoutPdf } from './load-pdf.js';
+import { updMeta, teardown, winOf } from './pane-utils.js';
+import { layoutPdf, observePages } from './load-pdf.js';
 import { listCm, openDrawer, goCm, editCm, delCm, copyCm } from './comments.js';
 import { toggleEdit } from './load-html.js';
-import { openFile } from './files.js';
+import { placeFiles, pick, dropped } from './files.js';
 import { saveFile } from './export.js';
+import { loadSamples } from './samples.js';
+import { openRecent } from './recent.js';
+import { xrefClick } from './xref.js';
+import { popOut, dock } from './popout.js';
+
+// Los observadores pertenecen a una ventana. Al mover el panel a otra hay que crearlos de nuevo.
+export function watch(p) {
+  (p.obs || []).forEach((o) => o.disconnect());
+  const W = winOf(p);
+  p.obs = [
+    new W.ResizeObserver(() => recalc(p)),
+    new W.ResizeObserver(() => {
+      const w = p.root.clientWidth;
+      if (Math.abs(w - p.w) > 2) {
+        p.w = w;
+        relayout(p);
+      }
+    }),
+  ];
+  p.obs[0].observe(p.doc);
+  p.obs[1].observe(p.root);
+  if (p.kind === 'pdf') observePages(p);
+}
 
 export function addPane() {
   if (panes.length >= MAXP) return null;
@@ -29,6 +52,7 @@ export function addPane() {
     pages: [],
     comments: [],
     chg: new Set(),
+    xr: [],
     sync: true,
     off: 0,
     expect: null,
@@ -47,7 +71,7 @@ export function addPane() {
         if (Math.abs(p.root.scrollTop - e) <= 1.5) return;
       }
       if (!p.raf)
-        p.raf = requestAnimationFrame(() => {
+        p.raf = winOf(p).requestAnimationFrame(() => {
           p.raf = 0;
           sync(p);
         });
@@ -61,14 +85,7 @@ export function addPane() {
     },
     { passive: true },
   );
-  new ResizeObserver(() => recalc(p)).observe(p.doc);
-  new ResizeObserver(() => {
-    const w = p.root.clientWidth;
-    if (Math.abs(w - p.w) > 2) {
-      p.w = w;
-      relayout(p);
-    }
-  }).observe(p.root);
+  watch(p);
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]'),
       mk = e.target.closest('mark.cm,.cmr');
@@ -76,13 +93,19 @@ export function addPane() {
       openDrawer(p, mk.dataset.c);
       return;
     }
-    if (!b || b.tagName === 'SELECT') return;
+    if (!b) {
+      if (!p.edit) xrefClick(p, e);
+      return;
+    }
+    if (b.tagName === 'SELECT') return;
     const a = b.dataset.act;
-    if (a === 'open') {
-      state.target = p;
-      $('#file').value = '';
-      $('#file').click();
-    } else if (a === 'close') closePane(p);
+    if (a === 'open' || a === 'open2') pick(p);
+    else if (a === 'sample') loadSamples();
+    else if (a === 'recent') openRecent(b.dataset.id, p);
+    else if (a === 'close') closePane(p);
+    else if (a === 'left') movePane(p, -1);
+    else if (a === 'right') movePane(p, 1);
+    else if (a === 'pop') (p.pop ? dock : popOut)(p);
     else if (a === 'sync') {
       p.sync = !p.sync;
       b.setAttribute('aria-pressed', p.sync);
@@ -118,8 +141,7 @@ export function addPane() {
   el.addEventListener('drop', (e) => {
     e.preventDefault();
     el.classList.remove('over');
-    const f = e.dataTransfer.files[0];
-    if (f) openFile(p, f);
+    dropped(e.dataTransfer).then((items) => placeFiles(items, p));
   });
   p.doc.addEventListener('input', () => {
     if (!p.edit) return;
@@ -135,22 +157,53 @@ export function addPane() {
   return p;
 }
 
+// Cierra un documento. Siempre quedan a la vista al menos MINP huecos, aunque estén vacíos.
 export function closePane(p) {
-  if (panes.length <= 1) {
-    toast('Debe quedar al menos un documento.');
-    return;
+  if (p.pop) {
+    const w = p.pop;
+    p.pop = null;
+    w.close();
   }
+  (p.obs || []).forEach((o) => o.disconnect());
   teardown(p);
   p.el.remove();
   panes.splice(panes.indexOf(p), 1);
+  while (panes.length < MINP) addPane();
+  relabel();
+  changed();
+}
+
+// Coloca en la ventana principal, en su orden, los paneles que no están en otra ventana.
+export function arrange() {
+  const main = $('#main');
+  for (const p of panes) if (!p.pop) main.appendChild(p.el);
+}
+
+// Mueve un panel una posición. El que queda primero (A) pasa a ser la referencia.
+export function movePane(p, dir) {
+  const i = panes.indexOf(p),
+    j = i + dir;
+  if (j < 0 || j >= panes.length) return;
+  const tops = new Map(panes.map((q) => [q, q.root.scrollTop]));
+  panes.splice(i, 1);
+  panes.splice(j, 0, p);
+  arrange();
+  for (const q of panes) {
+    q.expect = tops.get(q);
+    q.root.scrollTop = tops.get(q);
+  }
   relabel();
   changed();
 }
 
 export function relabel() {
-  panes.forEach((p, i) => ($('.tag', p.el).textContent = LET[i]));
-  $('#main').style.setProperty('--n', panes.length);
-  $('#add').disabled = panes.length >= MAXP;
+  panes.forEach((p, i) => {
+    $('.tag', p.el).textContent = LET[i];
+    $('[data-act=left]', p.el).disabled = i === 0;
+    $('[data-act=right]', p.el).disabled = i === panes.length - 1;
+  });
+  $('#main').style.setProperty('--n', Math.max(1, panes.filter((p) => !p.pop).length));
+  $('#add').disabled = panes.length >= MAXP && panes.every((p) => p.kind || p.busy);
   if (state.cmpWith >= panes.length) state.cmpWith = Math.max(1, panes.length - 1);
   $('#cmp').innerHTML = panes
     .slice(1)

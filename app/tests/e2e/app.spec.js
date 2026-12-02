@@ -45,9 +45,17 @@ const estado = (page) =>
 const scrolls = (page) =>
   page.evaluate(() => [...document.querySelectorAll('.scroller')].map((s) => Math.round(s.scrollTop)));
 
+// El selector de archivos moderno de Chrome no se puede manejar desde las pruebas: se desactiva
+// para que la aplicación use el campo de archivo clásico, que es el que tienen los demás navegadores.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => delete window.showOpenFilePicker);
+});
+
+// La aplicación arranca vacía; estas pruebas trabajan sobre los documentos de ejemplo.
 async function abrir(page) {
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
+  await page.locator('.pane').first().locator('[data-act=sample]').click();
   await expect(page.locator('.pane')).toHaveCount(2);
   await expect(page.locator('.pane .meta').nth(1)).toContainText('emparejados');
 }
@@ -137,6 +145,7 @@ test('comentario sobre texto seleccionado', async ({ page }, info) => {
   const marcado = await panel.locator('mark.cm').textContent();
 
   await page.reload();
+  await page.locator('.pane').first().locator('[data-act=sample]').click();
   await expect(page.locator('.pane').nth(1).locator('mark.cm')).toHaveText(marcado);
   await page.locator('.pane').nth(1).locator('[data-act=cm]').click();
   await expect(page.locator('.pane').nth(1).locator('.cl .t')).toHaveText('Revisar este punto');
