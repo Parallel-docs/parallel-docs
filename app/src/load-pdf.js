@@ -5,7 +5,6 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.js?url';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
 
-import { state } from './state.js';
 import { schedPaint } from './diff.js';
 import { updMeta, teardown, winOf } from './pane-utils.js';
 import { drawMarks } from './comments.js';
@@ -116,7 +115,7 @@ export function observePages(p) {
 }
 
 export function layoutPdf(p) {
-  const W = Math.max(200, (p.root.clientWidth - 28) * state.zoom);
+  const W = Math.max(200, (p.root.clientWidth - 28) * p.zoom);
   p.doc.style.width = W + 24 + 'px';
   for (const pg of p.pages) {
     pg.div.style.width = W + 'px';

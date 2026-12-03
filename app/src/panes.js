@@ -55,6 +55,8 @@ export function addPane() {
     chg: new Set(),
     xr: [],
     sync: true,
+    zoom: state.zoom,
+    fr: 1,
     off: 0,
     expect: null,
     raf: 0,
@@ -88,6 +90,7 @@ export function addPane() {
   );
   watch(p);
   bindPaneSearch(p);
+  bindSplit(p);
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]'),
       mk = e.target.closest('mark.cm,.cmr');
@@ -108,6 +111,9 @@ export function addPane() {
     else if (a === 'left') movePane(p, -1);
     else if (a === 'right') movePane(p, 1);
     else if (a === 'pop') (p.pop ? dock : popOut)(p);
+    else if (a === 'zout') setPaneZoom(p, p.zoom - 0.1);
+    else if (a === 'zin') setPaneZoom(p, p.zoom + 0.1);
+    else if (a === 'z0') setPaneZoom(p, state.zoom);
     else if (a === 'sync') {
       p.sync = !p.sync;
       b.setAttribute('aria-pressed', p.sync);
@@ -204,7 +210,8 @@ export function relabel() {
     $('[data-act=left]', p.el).disabled = i === 0;
     $('[data-act=right]', p.el).disabled = i === panes.length - 1;
   });
-  $('#main').style.setProperty('--n', Math.max(1, panes.filter((p) => !p.pop).length));
+  cols();
+  showZoom();
   $('#add').disabled = panes.length >= MAXP && panes.every((p) => p.kind || p.busy);
   if (state.cmpWith >= panes.length) state.cmpWith = Math.max(1, panes.length - 1);
   $('#cmp').innerHTML = panes
@@ -217,17 +224,103 @@ export function relabel() {
   $('#cmpg').hidden = panes.length < 3;
 }
 
+// Reparto del ancho entre los paneles de la ventana principal. Cada uno tiene un peso (fr):
+// con todos a 1 se reparten por igual. Son proporciones, así que siguen al tamaño de la ventana.
+function cols() {
+  const d = panes.filter((p) => !p.pop),
+    main = $('#main');
+  main.style.setProperty('--n', Math.max(1, d.length));
+  main.style.setProperty('--cols', d.map((p) => `minmax(0, ${p.fr}fr)`).join(' '));
+  d.forEach((p, i) => ($('.split', p.el).hidden = i === 0));
+}
+
+// Separador en el borde izquierdo de cada panel (menos el primero). Al arrastrarlo se reparte
+// el ancho entre ese panel y el anterior; los demás no cambian. Doble clic: todos por igual.
+function bindSplit(p) {
+  const s = $('.split', p.el);
+  const pair = () => {
+    const d = panes.filter((q) => !q.pop),
+      i = d.indexOf(p);
+    return i > 0 ? [d[i - 1], p] : null;
+  };
+  const width = (q) => q.el.getBoundingClientRect().width;
+  // Da al panel izquierdo el ancho pedido, sin dejar a ninguno de los dos por debajo de un mínimo.
+  const share = (L, R, wL, total) => {
+    const min = Math.min(160, total / 4),
+      sum = L.fr + R.fr,
+      w = Math.max(min, Math.min(total - min, wL));
+    L.fr = (sum * w) / total;
+    R.fr = sum - L.fr;
+    cols();
+  };
+  s.addEventListener('pointerdown', (e) => {
+    const pr = pair();
+    if (!pr || e.button) return;
+    e.preventDefault();
+    const [L, R] = pr,
+      wL = width(L),
+      total = wL + width(R),
+      x0 = e.clientX,
+      root = s.ownerDocument.documentElement;
+    const move = (ev) => share(L, R, wL + ev.clientX - x0, total);
+    const end = () => {
+      s.removeEventListener('pointermove', move);
+      s.removeEventListener('pointerup', end);
+      s.removeEventListener('pointercancel', end);
+      root.classList.remove('resizing');
+    };
+    // Con la captura, el separador sigue recibiendo el movimiento aunque el cursor se salga de él.
+    s.setPointerCapture(e.pointerId);
+    root.classList.add('resizing');
+    s.addEventListener('pointermove', move);
+    s.addEventListener('pointerup', end);
+    s.addEventListener('pointercancel', end);
+  });
+  s.addEventListener('dblclick', () => {
+    panes.forEach((q) => (q.fr = 1));
+    cols();
+  });
+  s.addEventListener('keydown', (e) => {
+    const pr = pair();
+    if (!pr || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault();
+    const wL = width(pr[0]);
+    share(pr[0], pr[1], wL + (e.key === 'ArrowLeft' ? -24 : 24), wL + width(pr[1]));
+  });
+}
+
 export function relayout(p) {
   const f = p.root.scrollHeight ? p.root.scrollTop / p.root.scrollHeight : 0;
   if (p.kind === 'pdf') layoutPdf(p);
-  else p.doc.style.setProperty('--z', state.zoom);
+  else p.doc.style.setProperty('--z', p.zoom);
   recalc(p);
   p.expect = f * p.root.scrollHeight;
   p.root.scrollTop = p.expect;
 }
 
+// Cada panel tiene su propio zoom (p.zoom). El de la cabecera (state.zoom) es el general:
+// mueve todos el mismo paso, de modo que se conserva la diferencia entre ellos, y es el valor
+// con el que nacen los paneles nuevos y al que vuelve un panel al pulsar su porcentaje.
+const clampZ = (z) => Math.round(Math.max(0.5, Math.min(2.5, z)) * 10) / 10;
+const pct = (z) => Math.round(z * 100) + ' %';
+
+function showZoom() {
+  $('#zv').textContent = pct(state.zoom);
+  for (const p of panes) $('[data-act=z0]', p.el).textContent = pct(p.zoom);
+}
+
 export function setZoom(z) {
-  state.zoom = Math.round(Math.max(0.5, Math.min(2.5, z)) * 10) / 10;
-  $('#zv').textContent = Math.round(state.zoom * 100) + ' %';
-  panes.forEach(relayout);
+  const d = clampZ(z) - state.zoom;
+  state.zoom = clampZ(z);
+  for (const p of panes) {
+    p.zoom = clampZ(p.zoom + d);
+    relayout(p);
+  }
+  showZoom();
+}
+
+export function setPaneZoom(p, z) {
+  p.zoom = clampZ(z);
+  relayout(p);
+  showZoom();
 }

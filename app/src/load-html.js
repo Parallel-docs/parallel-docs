@@ -1,7 +1,6 @@
 // Parallel Docs · © 2026 Roi Branco
 // SPDX-License-Identifier: AGPL-3.0-only
 import { $, $$, esc, toast } from './util.js';
-import { state } from './state.js';
 import { refresh } from './anchors.js';
 import { teardown } from './pane-utils.js';
 import { textNodes } from './comments.js';
@@ -12,7 +11,7 @@ export function setHtml(p, html, meta) {
   p.edit = false;
   p.dirty = false;
   p.doc.style.width = '';
-  p.doc.style.setProperty('--z', state.zoom);
+  p.doc.style.setProperty('--z', p.zoom);
   p.doc.innerHTML = '<article class="paper">' + html + '</article>';
   p.metaBase = meta;
   reindex(p);

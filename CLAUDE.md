@@ -39,6 +39,8 @@ Herramienta para leer y cotejar varios documentos normativos en paralelo. Pensad
 - Abrir con botón o arrastrando, uno o varios archivos a la vez: se reparten en los huecos vacíos y, si no quedan, en paneles nuevos. En Chrome y Edge, lista de documentos recientes en los huecos vacíos.
 - Los paneles se reordenan con ‹ ›; el primero (A) es la referencia.
 - «Ventana» saca un panel a otra ventana (segundo monitor); sigue sincronizado y vuelve al cerrarla.
+- El separador entre dos paneles se arrastra para dar más ancho a uno (también con ← → si tiene el foco); doble clic reparte por igual. El ancho es un peso por panel (`p.fr`), no píxeles, así que sigue al tamaño de la ventana. No se guarda entre sesiones.
+- Zoom propio de cada documento (− % + en cada panel) además del general de la cabecera, que mueve todos el mismo paso y conserva la diferencia. Pulsar el porcentaje de un panel lo devuelve al general.
 - Formatos: PDF (pdf.js), Word .docx (mammoth, convertido a HTML), .txt y .md. Se pueden mezclar.
 - Tres modos de sincronización del desplazamiento:
   - **Por artículos:** empareja anclas entre documentos (subsecuencia común más larga sobre las claves) e interpola la posición entre parejas. Línea de lectura al 25 % de la altura.

@@ -55,7 +55,11 @@
         <span class="lab">A frente a</span
         ><select id="cmp" aria-label="Con qué documento se compara A"></select>
       </div>
-      <div class="grp" aria-label="Zoom">
+      <div
+        class="grp"
+        aria-label="Zoom general"
+        title="Zoom general: mueve todos los documentos a la vez. Cada documento tiene además el suyo."
+      >
         <button class="btn" id="zm" aria-label="Reducir">−</button><span id="zv">100 %</span
         ><button class="btn" id="zp" aria-label="Ampliar">+</button>
       </div>
@@ -160,6 +164,29 @@
           <select data-act="toc" aria-label="Índice del documento">
             <option value="">Índice…</option></select
           ><span class="meta"></span>
+          <span class="pz" role="group" aria-label="Zoom de este documento">
+            <button
+              class="ib"
+              data-act="zout"
+              aria-label="Reducir este documento"
+              title="Reducir solo este documento"
+            >
+              −</button
+            ><button
+              class="ib"
+              data-act="z0"
+              title="Zoom de este documento. Pulsa para volver al zoom general."
+            >
+              100 %</button
+            ><button
+              class="ib"
+              data-act="zin"
+              aria-label="Ampliar este documento"
+              title="Ampliar solo este documento"
+            >
+              +
+            </button>
+          </span>
           <span class="pf">
             <input
               class="pfq"
@@ -211,6 +238,14 @@
           </aside>
         </div>
         <div class="drop">Suelta aquí el documento</div>
+        <div
+          class="split"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Ancho de este documento y del anterior"
+          tabindex="0"
+          title="Arrastra para dar más ancho a un documento. Doble clic: repartir por igual."
+        ></div>
       </section>
     </template>
     <script type="module" src="./src/main.js"></script>

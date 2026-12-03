@@ -311,6 +311,87 @@ test('cada documento tiene su propia búsqueda, independiente de la general', as
   await expect(B.locator('.pfn')).toHaveText('Sin resultados');
 });
 
+test('cada documento tiene su zoom y el general los mueve todos', async ({ page }) => {
+  await ejemplos(page);
+  const [A, B] = [panel(page, 0), panel(page, 1)];
+  const letra = (P) =>
+    P.locator('.paper').evaluate((e) => Math.round(parseFloat(getComputedStyle(e).fontSize) * 10) / 10);
+  expect(await letra(A)).toBe(16);
+  await B.locator('[data-act=zin]').click();
+  await B.locator('[data-act=zin]').click();
+  await expect(B.locator('[data-act=z0]')).toHaveText('120 %');
+  await expect(A.locator('[data-act=z0]')).toHaveText('100 %');
+  await expect(page.locator('#zv')).toHaveText('100 %');
+  expect(await letra(B)).toBe(19.2);
+  expect(await letra(A)).toBe(16);
+  // El general mueve los dos y conserva la diferencia.
+  await page.click('#zp');
+  await expect(page.locator('#zv')).toHaveText('110 %');
+  await expect(A.locator('[data-act=z0]')).toHaveText('110 %');
+  await expect(B.locator('[data-act=z0]')).toHaveText('130 %');
+  await A.locator('[data-act=zout]').click();
+  await expect(A.locator('[data-act=z0]')).toHaveText('100 %');
+  await expect(B.locator('[data-act=z0]')).toHaveText('130 %');
+  // Pulsar el porcentaje devuelve ese documento al general.
+  await B.locator('[data-act=z0]').click();
+  await expect(B.locator('[data-act=z0]')).toHaveText('110 %');
+  expect(await letra(B)).toBe(17.6);
+  // Un panel nuevo nace con el zoom general.
+  await page.click('#zm');
+  await expect(B.locator('[data-act=z0]')).toHaveText('100 %');
+  await expect(A.locator('[data-act=z0]')).toHaveText('90 %');
+});
+
+test('el zoom propio también vale para un PDF', async ({ page }) => {
+  await page.goto('/');
+  await elegir(page, page.locator('#add'), [
+    { name: 'uno.pdf', mimeType: 'application/pdf', buffer: await pdfDePrueba() },
+    texto('dos.md', '# Artículo 1. Objeto\n\nTexto de prueba.'),
+  ]);
+  const pagina = panel(page, 0).locator('.page').first();
+  await expect(pagina).toBeVisible();
+  const ancho = () => pagina.evaluate((e) => e.getBoundingClientRect().width);
+  const antes = await ancho();
+  await panel(page, 0).locator('[data-act=zin]').click();
+  await panel(page, 0).locator('[data-act=zin]').click();
+  await expect.poll(async () => Math.round(((await ancho()) / antes) * 100)).toBe(120);
+  await expect(panel(page, 1).locator('[data-act=z0]')).toHaveText('100 %');
+});
+
+test('el separador entre documentos se arrastra y el doble clic reparte por igual', async ({ page }) => {
+  await ejemplos(page);
+  const ancho = (i) => panel(page, i).evaluate((e) => e.getBoundingClientRect().width);
+  const sep = panel(page, 1).locator('.split');
+  await expect(panel(page, 0).locator('.split')).toBeHidden();
+  const [a0, b0] = [await ancho(0), await ancho(1)];
+  expect(Math.abs(a0 - b0)).toBeLessThanOrEqual(1);
+  const caja = await sep.boundingBox();
+  const [x, y] = [caja.x + caja.width / 2, caja.y + 200];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y, { steps: 4 });
+  await page.mouse.move(x + 150, y, { steps: 4 });
+  await page.mouse.up();
+  expect(Math.abs((await ancho(0)) - (a0 + 150))).toBeLessThanOrEqual(2);
+  expect(Math.abs((await ancho(1)) - (b0 - 150))).toBeLessThanOrEqual(2);
+  await expect(page.locator('html')).not.toHaveClass(/resizing/);
+  // No deja a un documento sin sitio.
+  await page.mouse.move(x + 150, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 5000, y, { steps: 3 });
+  await page.mouse.up();
+  expect(await ancho(1)).toBeGreaterThanOrEqual(159);
+  // Con el teclado.
+  const antes = await ancho(0);
+  await sep.focus();
+  await page.keyboard.press('ArrowLeft');
+  expect(Math.abs((await ancho(0)) - (antes - 24))).toBeLessThanOrEqual(2);
+  // El reparto se mantiene en proporción al cambiar el tamaño de la ventana, y la sincronización sigue.
+  await sep.dblclick();
+  expect(Math.abs((await ancho(0)) - (await ancho(1)))).toBeLessThanOrEqual(1);
+  await expect(page.locator('.pane .meta').nth(1)).toContainText('emparejados');
+});
+
 test('una mención a otro artículo lleva a ese artículo', async ({ page }) => {
   await page.goto('/');
   const relleno = Array.from({ length: 40 }, (_, i) => `Párrafo de relleno número ${i}.`).join('\n\n');
