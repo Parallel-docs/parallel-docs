@@ -81,13 +81,7 @@ export function addPane() {
     },
     { passive: true },
   );
-  p.root.addEventListener(
-    'wheel',
-    (e) => {
-      state.alt = e.altKey;
-    },
-    { passive: true },
-  );
+  bindPinch(p);
   watch(p);
   bindPaneSearch(p);
   bindSplit(p);
@@ -301,7 +295,8 @@ export function relayout(p) {
 // Cada panel tiene su propio zoom (p.zoom). El de la cabecera (state.zoom) es el general:
 // mueve todos el mismo paso, de modo que se conserva la diferencia entre ellos, y es el valor
 // con el que nacen los paneles nuevos y al que vuelve un panel al pulsar su porcentaje.
-const clampZ = (z) => Math.round(Math.max(0.5, Math.min(2.5, z)) * 10) / 10;
+// d = 10 redondea a décimas (botones); d = 100, a centésimas (gesto del trackpad).
+const clampZ = (z, d = 10) => Math.round(Math.max(0.5, Math.min(2.5, z)) * d) / d;
 const pct = (z) => Math.round(z * 100) + ' %';
 
 function showZoom() {
@@ -319,8 +314,57 @@ export function setZoom(z) {
   showZoom();
 }
 
-export function setPaneZoom(p, z) {
-  p.zoom = clampZ(z);
+export function setPaneZoom(p, z, d = 10) {
+  z = clampZ(z, d);
+  if (z === p.zoom) return;
+  p.zoom = z;
   relayout(p);
   showZoom();
+}
+
+// Zoom de un solo documento con el gesto de pellizco del trackpad (o Ctrl + rueda del ratón).
+// Chrome, Edge y Firefox entregan el pellizco como una rueda con Ctrl; Safari, como eventos
+// «gesture» propios. En ambos casos se anula el zoom de página del navegador.
+function bindPinch(p) {
+  let goal = 0, // valor sin redondear mientras dura el gesto
+    base = 1,
+    raf = 0,
+    t = 0;
+  const apply = (z) => {
+    const W = winOf(p);
+    goal = Math.max(0.5, Math.min(2.5, z));
+    // Como mucho un redibujado por fotograma, aunque lleguen muchos eventos.
+    if (!raf)
+      raf = W.requestAnimationFrame(() => {
+        raf = 0;
+        setPaneZoom(p, goal, 100);
+      });
+    // Al terminar: un PDF puede haberse quedado dibujado a un tamaño intermedio.
+    W.clearTimeout(t);
+    t = W.setTimeout(() => {
+      goal = 0;
+      if (p.kind === 'pdf') relayout(p);
+    }, 250);
+  };
+  p.root.addEventListener(
+    'wheel',
+    (e) => {
+      state.alt = e.altKey;
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      // Un pellizco da pasos pequeños; una rueda de ratón, de 100 en 100: se limita cada paso.
+      const dy = Math.max(-30, Math.min(30, e.deltaY));
+      apply((goal || p.zoom) * Math.exp(-dy * 0.01));
+    },
+    { passive: false },
+  );
+  p.root.addEventListener('gesturestart', (e) => {
+    e.preventDefault();
+    base = p.zoom;
+  });
+  p.root.addEventListener('gesturechange', (e) => {
+    e.preventDefault();
+    apply(base * e.scale);
+  });
+  p.root.addEventListener('gestureend', (e) => e.preventDefault());
 }

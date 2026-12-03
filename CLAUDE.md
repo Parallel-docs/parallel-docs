@@ -23,7 +23,7 @@ Módulos en `app/src/`: `config` (constantes y nombre), `state` (estado comparti
 - Un panel puede estar en otra ventana (`popout.js`). Por eso nada debe usar `document`, `window` o `new Range()` a secas para algo de un panel: se usa `winOf(p)` y `p.el.ownerDocument`. Los resaltados se publican con `publish()` (`diff.js`), que reparte por ventana.
 - Ningún módulo toca la página al importarse: los manejadores de eventos se registran en funciones `init…` que llama `main.js`. Así las pruebas unitarias corren sin navegador.
 - Las pruebas de navegador desactivan `showOpenFilePicker` para usar el campo de archivo clásico; el selector moderno (Chrome y Edge) solo se prueba simulado, en la prueba de recientes.
-- `tests/e2e/baseline/` guarda lo que hacía el prototipo original (grabado con `RECORD=1 BASE_URL=…`). No regrabar salvo cambio de comportamiento intencionado.
+- `tests/e2e/baseline/` guarda lo que hacía el prototipo original (grabado con `RECORD=1 BASE_URL=…`). No regrabar salvo cambio de comportamiento intencionado. Las posiciones de desplazamiento de `ejemplos.*.json` dependen de la tipografía: se regrabaron el 2026-12-03 al cambiar la fuente (solo cambiaron esos números).
 - Los documentos de prueba que no deban publicarse van en `fixtures-privadas/` (excluida de git).
 - pdf.js sigue en la versión 3.11.174 a propósito: la 4 cambia la API. Actualizar es una tarea aparte.
 
@@ -40,7 +40,7 @@ Herramienta para leer y cotejar varios documentos normativos en paralelo. Pensad
 - Los paneles se reordenan con ‹ ›; el primero (A) es la referencia.
 - «Ventana» saca un panel a otra ventana (segundo monitor); sigue sincronizado y vuelve al cerrarla.
 - El separador entre dos paneles se arrastra para dar más ancho a uno (también con ← → si tiene el foco); doble clic reparte por igual. El ancho es un peso por panel (`p.fr`), no píxeles, así que sigue al tamaño de la ventana. No se guarda entre sesiones.
-- Zoom propio de cada documento (− % + en cada panel) además del general de la cabecera, que mueve todos el mismo paso y conserva la diferencia. Pulsar el porcentaje de un panel lo devuelve al general.
+- Zoom propio de cada documento (− % + en cada panel) además del general de la cabecera, que mueve todos el mismo paso y conserva la diferencia. Pulsar el porcentaje de un panel lo devuelve al general. También con el gesto de pellizco del trackpad o Ctrl + rueda sobre el documento (`bindPinch` en `panes.js`): Chrome, Edge y Firefox lo entregan como rueda con Ctrl; Safari, como eventos `gesture…`.
 - Formatos: PDF (pdf.js), Word .docx (mammoth, convertido a HTML), .txt y .md. Se pueden mezclar.
 - Tres modos de sincronización del desplazamiento:
   - **Por artículos:** empareja anclas entre documentos (subsecuencia común más larga sobre las claves) e interpola la posición entre parejas. Línea de lectura al 25 % de la altura.
@@ -72,6 +72,7 @@ Probado solo con los dos documentos de ejemplo ficticios y con un PDF y un Word 
 - Los enlaces manuales se asocian al nombre y tamaño del archivo: si el archivo cambia, no se recuperan solos (sirve «Guardar enlaces» / «Cargar enlaces», siempre que los encabezados sigan siendo los mismos).
 - Segunda ventana: probada en Chromium y WebKit sin interfaz. Sin probar con dos monitores reales, en la aplicación instalada ni en Safari real; tampoco comentar o guardar desde la segunda ventana.
 - Documentos recientes: solo Chrome y Edge, y el navegador puede pedir permiso al reabrir.
+- El zoom con pellizco solo está probado con eventos simulados, no con un trackpad real ni en Safari real.
 - Sin teclado ⌥ en tablets; la selección táctil para comentar no está resuelta.
 - Las pruebas automáticas usan documentos sintéticos; faltan normas reales.
 
@@ -113,7 +114,7 @@ Paleta prevista, con este reparto de funciones:
 | Verde | `#148E82` | Texto añadido |
 | Rojo | `#B2344F` | Texto eliminado |
 
-Tipografía: una condensada de licencia libre para títulos.
+Tipografía actual (desde el 2026-12-03): Arial del propio equipo en la interfaz y en el texto de los documentos Word y de texto; no se empaqueta ninguna fuente. Se define en dos variables al principio de `style.css` (`--ui` y `--doc`). Antes: Red Hat Display y Text con Georgia para el texto; el autor las descartó porque daban aspecto de página generada por IA. Sigue prevista una condensada de licencia libre para títulos.
 
 ## Nombre
 

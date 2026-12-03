@@ -12,7 +12,6 @@ const LIBRERIAS = [
   ['pdf-lib', 'MIT'],
   ['write-excel-file', 'MIT'],
   ['Workbox', 'MIT'],
-  ['Red Hat Display y Red Hat Text', 'OFL-1.1'],
 ];
 
 function openAbout() {

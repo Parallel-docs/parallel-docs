@@ -342,6 +342,64 @@ test('cada documento tiene su zoom y el general los mueve todos', async ({ page 
   await expect(A.locator('[data-act=z0]')).toHaveText('90 %');
 });
 
+test('el gesto de pellizco amplía solo el documento sobre el que se hace', async ({ page }) => {
+  await ejemplos(page);
+  const [A, B] = [panel(page, 0), panel(page, 1)];
+  const zoom = (P) =>
+    P.locator('[data-act=z0]')
+      .textContent()
+      .then((t) => parseInt(t));
+  // Chrome, Edge y Firefox: el pellizco llega como rueda con Ctrl. Se simula el evento.
+  const rueda = (P, deltaY, veces) =>
+    P.locator('.scroller').evaluate(
+      (s, [deltaY, veces]) => {
+        let anulado = true;
+        for (let i = 0; i < veces; i++) {
+          const e = new WheelEvent('wheel', { deltaY, ctrlKey: true, bubbles: true, cancelable: true });
+          s.dispatchEvent(e);
+          anulado &&= e.defaultPrevented;
+        }
+        return anulado;
+      },
+      [deltaY, veces],
+    );
+  expect(await rueda(B, -4, 5)).toBe(true); // se anula el zoom de página del navegador
+  await expect.poll(() => zoom(B)).toBeGreaterThan(115);
+  expect(await zoom(B)).toBeLessThan(130);
+  expect(await zoom(A)).toBe(100);
+  await expect(page.locator('#zv')).toHaveText('100 %');
+  await rueda(B, 4, 12);
+  await expect.poll(() => zoom(B)).toBeLessThan(100);
+  // Una rueda de ratón (pasos de 100) no da saltos enormes, y hay tope.
+  await rueda(A, -100, 1);
+  await expect.poll(() => zoom(A)).toBeGreaterThan(120);
+  expect(await zoom(A)).toBeLessThan(140);
+  await rueda(A, -100, 20);
+  await expect.poll(() => zoom(A)).toBe(250);
+  // Sin Ctrl es un desplazamiento normal: no cambia el zoom ni se anula.
+  const libre = await A.locator('.scroller').evaluate((s) => {
+    const e = new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true });
+    s.dispatchEvent(e);
+    return e.defaultPrevented;
+  });
+  expect(libre).toBe(false);
+  // Safari: eventos «gesture» con la escala acumulada desde el inicio del gesto.
+  await A.locator('[data-act=z0]').click();
+  await expect.poll(() => zoom(A)).toBe(100);
+  await A.locator('.scroller').evaluate((s) => {
+    const gesto = (tipo, scale) => {
+      const e = new Event(tipo, { bubbles: true, cancelable: true });
+      e.scale = scale;
+      s.dispatchEvent(e);
+    };
+    gesto('gesturestart', 1);
+    gesto('gesturechange', 1.2);
+    gesto('gesturechange', 1.5);
+    gesto('gestureend', 1.5);
+  });
+  await expect.poll(() => zoom(A)).toBe(150);
+});
+
 test('el zoom propio también vale para un PDF', async ({ page }) => {
   await page.goto('/');
   await elegir(page, page.locator('#add'), [

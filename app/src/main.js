@@ -1,10 +1,5 @@
 // Parallel Docs · © 2026 Roi Branco
 // SPDX-License-Identifier: AGPL-3.0-only
-import '@fontsource/red-hat-display/600.css';
-import '@fontsource/red-hat-display/700.css';
-import '@fontsource/red-hat-text/400.css';
-import '@fontsource/red-hat-text/500.css';
-import '@fontsource/red-hat-text/600.css';
 import './style.css';
 import { MINP } from './config.js';
 import { initSync } from './sync.js';
