@@ -15,6 +15,7 @@ import { loadSamples } from './samples.js';
 import { openRecent } from './recent.js';
 import { xrefClick } from './xref.js';
 import { popOut, dock } from './popout.js';
+import { bindPaneSearch } from './search.js';
 
 // Los observadores pertenecen a una ventana. Al mover el panel a otra hay que crearlos de nuevo.
 export function watch(p) {
@@ -86,6 +87,7 @@ export function addPane() {
     { passive: true },
   );
   watch(p);
+  bindPaneSearch(p);
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]'),
       mk = e.target.closest('mark.cm,.cmr');

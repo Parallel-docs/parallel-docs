@@ -225,6 +225,92 @@ test('busca en todos los documentos y recorre los resultados', async ({ page }) 
   expect(await tamano(page, 'find')).toBe(0);
 });
 
+test('⌘/Ctrl + F lleva a la búsqueda, también desde la segunda ventana', async ({ page }) => {
+  await ejemplos(page);
+  await panel(page, 0)
+    .locator('.scroller')
+    .click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('ControlOrMeta+f');
+  await expect(page.locator('#find')).toBeFocused();
+  await page.keyboard.type('simulador');
+  await expect(page.locator('#findn')).toHaveText(/^1 de \d+$/);
+  const total = (await page.locator('#findn').textContent()).split(' de ')[1];
+
+  const [ventana] = await Promise.all([
+    page.waitForEvent('popup'),
+    panel(page, 1).locator('[data-act=pop]').click(),
+  ]);
+  await expect(ventana.locator('.pane')).toHaveCount(1);
+  await expect(ventana.locator('#find')).toBeHidden();
+  await ventana.locator('.scroller').click({ position: { x: 5, y: 5 } });
+  await ventana.keyboard.press('ControlOrMeta+f');
+  // El cuadro aparece con la consulta que ya había y el mismo recuento.
+  await expect(ventana.locator('#find')).toBeFocused();
+  await expect(ventana.locator('#find')).toHaveValue('simulador');
+  await expect(ventana.locator('#findn')).toHaveText(`1 de ${total}`);
+  await expect(ventana.locator('header h1')).toBeHidden();
+  await ventana.keyboard.press('Enter');
+  await expect(page.locator('#findn')).toHaveText(`2 de ${total}`);
+  // Lo que se escribe en una ventana vale para todas.
+  await ventana.locator('#find').fill('formación');
+  await expect(page.locator('#find')).toHaveValue('formación');
+  await expect(page.locator('#findn')).toHaveText(/^1 de \d+$/);
+  await expect.poll(() => ventana.evaluate(() => CSS.highlights.get('find')?.size ?? 0)).toBeGreaterThan(0);
+  await ventana.keyboard.press('Escape');
+  await expect(ventana.locator('#find')).toBeHidden();
+  await expect(page.locator('#find')).toHaveValue('');
+  await expect(page.locator('#findn')).toHaveText('');
+});
+
+test('cada documento tiene su propia búsqueda, independiente de la general', async ({ page }) => {
+  await ejemplos(page);
+  const marcas = (i) =>
+    page.evaluate((i) => {
+      const s = document.querySelectorAll('.pane .scroller')[i];
+      let n = 0;
+      for (const nombre of ['find', 'findcur'])
+        for (const r of CSS.highlights.get(nombre) ?? []) if (s.contains(r.startContainer)) n++;
+      return n;
+    }, i);
+  const [A, B] = [panel(page, 0), panel(page, 1)];
+
+  // Solo en B: A no se marca.
+  await B.locator('.pfq').fill('simulador');
+  await expect(B.locator('.pfn')).toHaveText(/^1 de \d+$/);
+  await expect(A.locator('.pfn')).toHaveText('');
+  await expect(page.locator('#findn')).toHaveText('');
+  await expect.poll(() => marcas(1)).toBeGreaterThan(0);
+  expect(await marcas(0)).toBe(0);
+  const enB = +(await B.locator('.pfn').textContent()).split(' de ')[1];
+
+  // Otro texto distinto en A, a la vez.
+  await A.locator('.pfq').fill('formación');
+  await expect(A.locator('.pfn')).toHaveText(/^1 de \d+$/);
+  await expect(B.locator('.pfn')).toHaveText(`1 de ${enB}`);
+  await expect.poll(() => marcas(0)).toBeGreaterThan(0);
+
+  // La general sigue buscando en todos y no toca las de cada panel.
+  await page.fill('#find', 'simulador');
+  await expect(page.locator('#findn')).toHaveText(/^1 de \d+$/);
+  const enTodos = +(await page.locator('#findn').textContent()).split(' de ')[1];
+  expect(enTodos).toBeGreaterThanOrEqual(enB);
+  await expect(A.locator('.pfq')).toHaveValue('formación');
+
+  // Recorrer y borrar la de un panel no afecta a las demás.
+  if (enB > 1) {
+    await B.locator('.pfq').press('Enter');
+    await expect(B.locator('.pfn')).toHaveText(`2 de ${enB}`);
+    await B.locator('[data-act=pfp]').click();
+    await expect(B.locator('.pfn')).toHaveText(`1 de ${enB}`);
+  }
+  await B.locator('.pfq').press('Escape');
+  await expect(B.locator('.pfn')).toHaveText('');
+  await expect(page.locator('#findn')).toHaveText(`1 de ${enTodos}`);
+  await expect(A.locator('.pfn')).toHaveText(/^1 de \d+$/);
+  await B.locator('.pfq').fill('zzzz');
+  await expect(B.locator('.pfn')).toHaveText('Sin resultados');
+});
+
 test('una mención a otro artículo lleva a ese artículo', async ({ page }) => {
   await page.goto('/');
   const relleno = Array.from({ length: 40 }, (_, i) => `Párrafo de relleno número ${i}.`).join('\n\n');

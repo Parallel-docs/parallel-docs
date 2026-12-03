@@ -1,10 +1,11 @@
 // Parallel Docs · © 2026 Roi Branco
 // SPDX-License-Identifier: AGPL-3.0-only
-// Búsqueda de un texto en todos los documentos abiertos a la vez.
-import { $, norm } from './util.js';
+// Búsqueda de un texto: en todos los documentos abiertos a la vez o solo en uno.
+import { norm } from './util.js';
 import { GUIDE } from './config.js';
-import { panes, hooks } from './state.js';
+import { panes, hooks, wins } from './state.js';
 import { tokRanges, publish } from './diff.js';
+import { winOf } from './pane-utils.js';
 
 // Palabra sin mayúsculas, acentos ni signos alrededor, para comparar.
 const clean = (w) => norm(w).replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
@@ -41,7 +42,10 @@ export function findIn(p, query) {
   return out;
 }
 
+// Hay una búsqueda general (en todos los documentos) y otra propia de cada panel (p.find).
+// Cada una lleva su texto, sus resultados y cuál es el actual; se pintan todas juntas.
 const S = { q: '', hits: [], cur: -1 };
+const all = () => [S, ...panes.map((p) => p.find).filter(Boolean)];
 const span = (h) => {
   const ks = [];
   for (let k = h.k0; k <= h.k1; k++) ks.push(k);
@@ -49,40 +53,44 @@ const span = (h) => {
 };
 
 function paintFind() {
-  const by = new Map();
-  S.hits.forEach((h, i) => {
-    if (i === S.cur) return;
-    if (!by.has(h.p)) by.set(h.p, []);
-    by.get(h.p).push(...span(h));
-  });
-  publish(
-    'find',
-    [...by].map(([p, ks]) => [p, tokRanges(p, ks)]),
-    1,
-  );
-  const c = S.hits[S.cur];
-  publish('findcur', c ? [[c.p, tokRanges(c.p, span(c))]] : [], 2);
+  const rest = new Map(),
+    cur = new Map();
+  for (const F of all())
+    F.hits.forEach((h, i) => {
+      const m = i === F.cur ? cur : rest;
+      if (!m.has(h.p)) m.set(h.p, []);
+      m.get(h.p).push(...span(h));
+    });
+  const out = (m) => [...m].map(([p, ks]) => [p, tokRanges(p, ks)]);
+  publish('find', out(rest), 1);
+  publish('findcur', out(cur), 2);
 }
+
+// Documentos de todas las ventanas abiertas: la principal y las de los paneles sacados fuera.
+const docs = () => [document, ...[...wins].filter((w) => !w.closed).map((w) => w.document)];
+const label = (F) => (F.q ? (F.hits.length ? `${F.cur + 1} de ${F.hits.length}` : 'Sin resultados') : '');
 
 function count() {
-  $('#findn').textContent = S.q
-    ? S.hits.length
-      ? `${S.cur + 1} de ${S.hits.length}`
-      : 'Sin resultados'
-    : '';
+  for (const d of docs()) {
+    const n = d.querySelector('#findn');
+    if (n) n.textContent = label(S);
+  }
+  for (const p of panes) if (p.find) p.el.querySelector('.pfn').textContent = label(p.find);
 }
 
-function run(keep) {
-  S.hits = [];
-  if (S.q) for (const p of panes) for (const [k0, k1] of findIn(p, S.q)) S.hits.push({ p, k0, k1 });
-  S.cur = S.hits.length ? (keep ? Math.min(Math.max(S.cur, 0), S.hits.length - 1) : 0) : -1;
+// Busca de nuevo. La general recorre todos los paneles; la de un panel, solo el suyo.
+function run(F, keep) {
+  F.hits = [];
+  if (F.q)
+    for (const p of F.p ? [F.p] : panes) for (const [k0, k1] of findIn(p, F.q)) F.hits.push({ p, k0, k1 });
+  F.cur = F.hits.length ? (keep ? Math.min(Math.max(F.cur, 0), F.hits.length - 1) : 0) : -1;
   count();
   paintFind();
 }
 
 // Lleva el resultado actual a la línea de lectura de su panel. Los demás le siguen si están vinculados.
-function reveal() {
-  const h = S.hits[S.cur];
+function reveal(F) {
+  const h = F.hits[F.cur];
   if (!h) return;
   const p = h.p,
     R = p.root.getBoundingClientRect();
@@ -104,51 +112,103 @@ function reveal() {
   if (top != null) p.root.scrollTop += top - R.top - p.root.clientHeight * GUIDE;
 }
 
-function step(d) {
-  if (!S.hits.length) return;
-  S.cur = (S.cur + d + S.hits.length) % S.hits.length;
+function step(F, d) {
+  if (!F.hits.length) return;
+  F.cur = (F.cur + d + F.hits.length) % F.hits.length;
   count();
-  reveal();
+  reveal(F);
   paintFind();
 }
 
-export function initSearch() {
-  const box = $('#find');
+// Cambia el texto de una búsqueda. La general es una sola para todas las ventanas:
+// el texto se copia a los demás cuadros de búsqueda general.
+function setQuery(F, text, from) {
+  F.q = text.trim();
+  if (F === S)
+    for (const d of docs()) {
+      const b = d.querySelector('#find');
+      if (b && b !== from) b.value = text;
+    }
+  run(F, false);
+  reveal(F);
+}
+
+// Comportamiento común de un cuadro de búsqueda: buscar al escribir, Intro y Mayús + Intro
+// para recorrer, Esc para borrar. W es la ventana en la que está el cuadro en ese momento.
+function wire(F, box, prev, next, W, onEsc) {
   let t = 0;
+  const stop = () => W().clearTimeout(t);
   box.addEventListener('input', () => {
-    clearTimeout(t);
-    t = setTimeout(() => {
-      S.q = box.value.trim();
-      run(false);
-      reveal();
-    }, 200);
+    stop();
+    t = W().setTimeout(() => setQuery(F, box.value, box), 200);
   });
   box.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      if (S.q !== box.value.trim()) {
-        clearTimeout(t);
-        S.q = box.value.trim();
-        run(false);
-        reveal();
-      } else step(e.shiftKey ? -1 : 1);
+      stop();
+      if (F.q !== box.value.trim()) setQuery(F, box.value, box);
+      else step(F, e.shiftKey ? -1 : 1);
     } else if (e.key === 'Escape') {
+      stop();
       box.value = '';
-      S.q = '';
-      run(false);
+      setQuery(F, '', box);
       box.blur();
+      if (onEsc) onEsc();
     }
   });
-  $('#findp').addEventListener('click', () => step(-1));
-  $('#findx').addEventListener('click', () => step(1));
-  // Ctrl/⌘ + F lleva a esta búsqueda: la del navegador no ve las páginas de PDF sin dibujar.
-  addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'f') {
-      e.preventDefault();
-      box.focus();
-      box.select();
-    }
+  prev.addEventListener('click', () => step(F, -1));
+  next.addEventListener('click', () => step(F, 1));
+}
+
+const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
+
+// ⌘ + F en Mac, Ctrl + F en el resto. En Mac, Ctrl + F se deja libre: mueve el cursor en los textos.
+export function isFindKey(e, mac = MAC) {
+  return (
+    (mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) &&
+    !e.altKey &&
+    !e.shiftKey &&
+    (e.key || '').toLowerCase() === 'f'
+  );
+}
+
+// Conecta el cuadro de búsqueda general y el atajo de una ventana. La secundaria no tiene
+// cabecera: el cuadro aparece al pulsar el atajo (clase «finding») y se va con Esc.
+export function bindSearch(W = window) {
+  const doc = W.document,
+    root = doc.documentElement,
+    box = doc.querySelector('#find');
+  box.value = S.q;
+  box.title = `Buscar en todos los documentos (${MAC ? '⌘F' : 'Ctrl + F'})`;
+  wire(
+    S,
+    box,
+    doc.querySelector('#findp'),
+    doc.querySelector('#findx'),
+    () => W,
+    () => root.classList.remove('finding'),
+  );
+  // La búsqueda del navegador no sirve aquí: no ve las páginas de PDF sin dibujar ni las otras ventanas.
+  W.addEventListener('keydown', (e) => {
+    if (!isFindKey(e)) return;
+    e.preventDefault();
+    root.classList.add('finding');
+    box.focus();
+    box.select();
   });
-  hooks.changed.push(() => S.q && run(true));
+  count();
+}
+
+// Conecta el cuadro de búsqueda propio de un panel: busca solo en ese documento.
+// Va dentro del panel, así que le acompaña si se saca a otra ventana.
+export function bindPaneSearch(p) {
+  p.find = { p, q: '', hits: [], cur: -1 };
+  const q = (s) => p.el.querySelector(s);
+  wire(p.find, q('.pfq'), q('[data-act=pfp]'), q('[data-act=pfx]'), () => winOf(p));
+}
+
+export function initSearch() {
+  bindSearch(window);
+  hooks.changed.push(() => all().forEach((F) => F.q && run(F, true)));
   hooks.paint.push(paintFind);
 }

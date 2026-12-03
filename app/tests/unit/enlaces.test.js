@@ -13,7 +13,7 @@ import {
   _reset,
 } from '../../src/links.js';
 import { buildConcordance, buildTrace } from '../../src/concordance.js';
-import { findIn } from '../../src/search.js';
+import { findIn, isFindKey } from '../../src/search.js';
 import { findRefs } from '../../src/xref.js';
 
 let nextId = 500;
@@ -240,5 +240,22 @@ describe('referencias cruzadas', () => {
       ['art. 2 bis', 'Artículo 2 bis. Excepciones'],
       ['apartado 4.2', '4.2 Registro'],
     ]);
+  });
+});
+
+describe('atajo de búsqueda', () => {
+  const tecla = (o) => ({ key: 'f', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...o });
+  it('es ⌘ + F en Mac y Ctrl + F en el resto', () => {
+    expect(isFindKey(tecla({ metaKey: true }), true)).toBe(true);
+    expect(isFindKey(tecla({ ctrlKey: true }), true)).toBe(false);
+    expect(isFindKey(tecla({ ctrlKey: true }), false)).toBe(true);
+    expect(isFindKey(tecla({ metaKey: true }), false)).toBe(false);
+    expect(isFindKey(tecla({ ctrlKey: true, key: 'F' }), false)).toBe(true);
+  });
+  it('no se activa con otras teclas ni con Mayús o Alt', () => {
+    expect(isFindKey(tecla({ ctrlKey: true, key: 'g' }), false)).toBe(false);
+    expect(isFindKey(tecla({ ctrlKey: true, shiftKey: true }), false)).toBe(false);
+    expect(isFindKey(tecla({ metaKey: true, altKey: true }), true)).toBe(false);
+    expect(isFindKey(tecla({}), true)).toBe(false);
   });
 });

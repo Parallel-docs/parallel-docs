@@ -11,6 +11,7 @@ import { rebase } from './sync.js';
 import { schedPaint } from './diff.js';
 import { initFiles } from './files.js';
 import { initComments } from './comments.js';
+import { bindSearch } from './search.js';
 
 export const PANEL_HASH = '#panel';
 const waiting = new Map(); // ventana abierta, pendiente de avisar que ha cargado → panel
@@ -51,6 +52,7 @@ function attach(w) {
   w.document.title = (p.fname || 'Documento') + ' · ' + APP_NAME;
   initFiles(w.document);
   initComments(w);
+  bindSearch(w);
   w.addEventListener('keydown', (e) => e.key === 'Alt' && (state.alt = true));
   w.addEventListener('keyup', (e) => e.key === 'Alt' && (state.alt = false));
   w.addEventListener('blur', () => (state.alt = false));
